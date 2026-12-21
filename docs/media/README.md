@@ -1,7 +1,10 @@
 # Media
 
-`tiny-demo.gif` / `tiny-demo.mp4` is the README hero: a Remotion walkthrough
-of the YAML → wizard → JSON → `-defaults` story.
+`wizard.svg` is the README hero.
+
+`tiny-demo.gif` / `tiny-demo.mp4` is a Remotion animation, not a recording. The
+README no longer uses it: the defaults in its YAML do not match the output it
+shows.
 
 `wizard.svg` and `display.svg` are recordings of tiny actually running, not
 mock-ups: `record.py` drives the real binary under a pty, replays the bytes it

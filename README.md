@@ -4,7 +4,7 @@ tiny reads questions from YAML, asks them in a terminal and returns the answers 
 
 Use it for setup scripts, release gates and other commands that need both interactive and automated modes. Your script handles the work; tiny handles the questions and validation.
 
-![An interactive wizard and the same questions answered with defaults](docs/media/tiny-demo.gif)
+![Recording of a three-question wizard: choose an environment, filter a list of regions, confirm, then the answers print as JSON](docs/media/wizard.svg)
 
 ## Install
 
@@ -18,6 +18,14 @@ tiny demo
 
 Release binaries do not need Go installed. Other platform archives are on the [releases page](https://github.com/martino-vigiani/tiny/releases).
 
+With Go 1.25 or newer, you can install the latest tagged version from source:
+
+```sh
+go install github.com/martino-vigiani/tiny/cmd/tiny@latest
+```
+
+The binary goes to `GOBIN`, or `$(go env GOPATH)/bin` when `GOBIN` is not set.
+
 To build this checkout, use Go 1.25 or newer:
 
 ```sh
@@ -25,7 +33,7 @@ go build -trimpath -ldflags "-s -w" -o tiny ./cmd/tiny
 ./tiny -defaults examples/quickstart.yaml
 ```
 
-An unstamped source build reports version `dev`. Tagged release builds set the version at link time.
+Builds made with `go install` or `go build` report version `dev`. Release binaries set the version at link time.
 
 ## First wizard
 
