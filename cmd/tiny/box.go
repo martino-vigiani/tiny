@@ -198,7 +198,7 @@ func topBorder(title string, inner int, b borderSet, th *theme.Resolved) string 
 	title = sanitizeBox(title)
 	open := strings.TrimLeft(th.HeaderOpen, "\n")
 	shut := strings.TrimRight(th.HeaderClose, "\n")
-	decor := cellWidth(open) + cellWidth(shut)
+	decor := theme.DrawnCells(open) + theme.DrawnCells(shut)
 
 	maxTitle := ruleWidth - decor
 	if maxTitle < 1 {
@@ -209,7 +209,7 @@ func topBorder(title string, inner int, b borderSet, th *theme.Resolved) string 
 	}
 	title = truncateCells(title, th.Ellipsis, maxTitle)
 
-	remaining := ruleWidth - decor - cellWidth(title)
+	remaining := ruleWidth - decor - theme.DrawnCells(title)
 	left := remaining / 2
 	right := remaining - left
 	return b.topLeft + strings.Repeat(b.horizontal, left) +
@@ -250,7 +250,7 @@ func wrapCells(s string, width int) []string {
 	}
 
 	for _, word := range strings.Fields(s) {
-		wc := cellWidth(word)
+		wc := theme.DrawnCells(word)
 		for wc > width {
 			// The word alone does not fit even on an empty line: hard-break
 			// it at the box edge rather than let it overflow the border.
@@ -259,7 +259,7 @@ func wrapCells(s string, width int) []string {
 			}
 			head, rest := splitCells(word, width)
 			lines = append(lines, head)
-			word, wc = rest, cellWidth(rest)
+			word, wc = rest, theme.DrawnCells(rest)
 		}
 		need := wc
 		if curCells > 0 {
@@ -286,7 +286,7 @@ func wrapCells(s string, width int) []string {
 func splitCells(s string, width int) (head, rest string) {
 	cells := 0
 	for i, r := range s {
-		w := runeCells(r)
+		w := theme.RuneCells(r)
 		if cells+w > width {
 			return s[:i], s[i:]
 		}

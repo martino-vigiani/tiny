@@ -1,6 +1,10 @@
 package widgets
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/martino-vigiani/tiny/internal/theme"
+)
 
 // A decomposed character measures the same as its precomposed form: the
 // combining mark draws no column of its own.
@@ -21,17 +25,17 @@ func TestCombiningMarksAreZeroWidth(t *testing.T) {
 	if got, want := cellWidth(decomposed), cellWidth(precomposed); got != want {
 		t.Errorf("cellWidth(decomposed) = %d, want %d (the same word, written two ways)", got, want)
 	}
-	if got := runeCells('\u0300'); got != 0 {
-		t.Errorf("runeCells(combining grave) = %d, want 0", got)
+	if got := theme.RuneCells('\u0300'); got != 0 {
+		t.Errorf("theme.RuneCells(combining grave) = %d, want 0", got)
 	}
 	// The fast path the zero-width cases now sit in front of must still work.
-	if got := runeCells('a'); got != 1 {
-		t.Errorf("runeCells('a') = %d, want 1", got)
+	if got := theme.RuneCells('a'); got != 1 {
+		t.Errorf("theme.RuneCells('a') = %d, want 1", got)
 	}
-	if got := runeCells('\u4e16'); got != 2 {
-		t.Errorf("runeCells(CJK) = %d, want 2", got)
+	if got := theme.RuneCells('\u4e16'); got != 2 {
+		t.Errorf("theme.RuneCells(CJK) = %d, want 2", got)
 	}
-	if got := runeCells('\u200b'); got != 0 {
-		t.Errorf("runeCells(zero-width space) = %d, want 0", got)
+	if got := theme.RuneCells('\u200b'); got != 0 {
+		t.Errorf("theme.RuneCells(zero-width space) = %d, want 0", got)
 	}
 }

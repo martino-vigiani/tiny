@@ -18,6 +18,7 @@ import (
 
 	"github.com/martino-vigiani/tiny/internal/keys"
 	"github.com/martino-vigiani/tiny/internal/spec"
+	"github.com/martino-vigiani/tiny/internal/theme"
 )
 
 // matchFunc decides whether an option matches the typed filter.
@@ -348,27 +349,24 @@ func (p *picker) draw(env *Env) {
 	// actually emitted rather than assuming one. Getting this wrong by a single
 	// line makes every later frame overwrite the wrong part of the screen.
 	env.appendFramed(t.HeaderOpen)
-	env.appendClipped(p.title, 0)
+	env.appendClipped(p.title, theme.DrawnCells(t.HeaderClose))
 	env.appendFramed(t.HeaderClose)
 	env.frame.rows += countNewlines(t.HeaderOpen) + countNewlines(t.HeaderClose)
 
 	// Filter line: the prompt marker, what has been typed, and the caret.
 	env.buf = append(env.buf, t.Prompt...)
 	env.buf = append(env.buf, t.FilterOpen...)
-	env.appendClipped(p.filter, 2)
+	env.appendClipped(p.filter, theme.DrawnCells(t.Caret))
 	env.buf = append(env.buf, t.FilterClose...)
 	env.buf = append(env.buf, t.Caret...)
 	if p.hint != "" && p.filter == "" {
-		env.buf = append(env.buf, ' ')
-		env.buf = append(env.buf, t.NoteOpen...)
-		env.appendClipped(p.hint, 4)
-		env.buf = append(env.buf, t.NoteClose...)
+		env.appendNoteClipped(" ", p.hint)
 	}
 	env.endLine()
 
 	if len(p.shown) == 0 {
 		env.buf = append(env.buf, t.ErrorOpen...)
-		env.buf = append(env.buf, "No matches"...)
+		env.appendClipped("No matches", 0)
 		env.buf = append(env.buf, t.ErrorClose...)
 		env.end()
 		return
@@ -388,23 +386,18 @@ func (p *picker) draw(env *Env) {
 		idx := p.shown[i]
 		opt := p.display(idx)
 		active := i == p.cursor
-		used := 0
 		if active {
 			env.buf = append(env.buf, t.CursorOpen...)
 			env.buf = append(env.buf, t.Cursor...)
-			used += len(t.Cursor)
 		} else {
 			env.buf = append(env.buf, t.CursorBlank...)
-			used += len(t.CursorBlank)
 		}
 		if p.multi {
 			env.buf = append(env.buf, t.SelectedOpen...)
 			if p.marks[idx] {
 				env.buf = append(env.buf, t.Checked...)
-				used += len(t.Checked)
 			} else {
 				env.buf = append(env.buf, t.Unchecked...)
-				used += len(t.Unchecked)
 			}
 			env.buf = append(env.buf, t.SelectedClose...)
 		}
@@ -413,7 +406,7 @@ func (p *picker) draw(env *Env) {
 		if !active {
 			env.buf = append(env.buf, t.OptionOpen...)
 		}
-		written := env.appendClipped(opt, used)
+		env.appendClipped(opt, 0)
 		if active {
 			env.buf = append(env.buf, t.CursorClose...)
 		} else {
@@ -423,10 +416,7 @@ func (p *picker) draw(env *Env) {
 		// style: a row per explanation would halve how many choices fit on
 		// screen, which is the opposite of what an explanation is for.
 		if idx < len(p.descs) && p.descs[idx] != "" {
-			env.buf = append(env.buf, "  "...)
-			env.buf = append(env.buf, t.NoteOpen...)
-			env.appendClipped(p.descs[idx], used+written+2)
-			env.buf = append(env.buf, t.NoteClose...)
+			env.appendNoteClipped("  ", p.descs[idx])
 		}
 		env.endLine()
 	}
