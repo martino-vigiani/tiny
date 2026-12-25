@@ -2,7 +2,6 @@ package widgets
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -41,7 +40,7 @@ func (tableWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, error) 
 		}
 		line = strings.TrimSpace(line)
 		if line == "" {
-			idx, err := tableDefaultIndex(s)
+			idx, err := spec.TableDefaultRow(s)
 			if err != nil {
 				if eof {
 					if s.Required {
@@ -49,7 +48,7 @@ func (tableWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, error) 
 					}
 					return nil, nil
 				}
-				PrintErrorf(env, "%v", err)
+				PrintErrorf(env, "There is no default row, choose 1-%d.", len(s.Rows))
 				continue
 			}
 			return tableAnswer(s, idx), nil
@@ -125,38 +124,6 @@ func (e *Env) appendPadded(cell string, width int) {
 	e.appendText(cell)
 	for pad := width - cellWidth(cell); pad > 0; pad-- {
 		e.buf = append(e.buf, ' ')
-	}
-}
-
-// tableDefaultIndex resolves the default for a selectable table: an integer
-// is used as a 0-based row index, a string is matched case-insensitively
-// against the first column.
-func tableDefaultIndex(s spec.Step) (int, error) {
-	switch d := s.Default.(type) {
-	case int:
-		if d >= 0 && d < len(s.Rows) {
-			return d, nil
-		}
-		return 0, fmt.Errorf("Default row index %d out of range.", d)
-	case int64:
-		if d >= 0 && int(d) < len(s.Rows) {
-			return int(d), nil
-		}
-		return 0, fmt.Errorf("Default row index %d out of range.", d)
-	case float64:
-		if d >= 0 && int(d) < len(s.Rows) {
-			return int(d), nil
-		}
-		return 0, fmt.Errorf("Default row index %d out of range.", int(d))
-	case string:
-		for i, row := range s.Rows {
-			if len(row) > 0 && strings.EqualFold(row[0], d) {
-				return i, nil
-			}
-		}
-		return 0, fmt.Errorf("Default row %q not found.", d)
-	default:
-		return 0, fmt.Errorf("Invalid default for selectable table.")
 	}
 }
 

@@ -11,7 +11,26 @@ import (
 	"github.com/martino-vigiani/tiny/internal/theme"
 )
 
+// runAsTinyEnv makes the test binary behave as tiny itself, so an end-to-end
+// test runs the real program without a build of its own.
+const runAsTinyEnv = "TINY_TEST_RUN_AS_TINY"
+
+func TestMain(m *testing.M) {
+	if os.Getenv(runAsTinyEnv) == "1" {
+		os.Exit(run(os.Args[1:]))
+	}
+	os.Exit(m.Run())
+}
+
+// tinyCommand is a tiny process with the given arguments.
+func tinyCommand(args ...string) *exec.Cmd {
+	cmd := exec.Command(os.Args[0], args...)
+	cmd.Env = append(os.Environ(), runAsTinyEnv+"=1")
+	return cmd
+}
+
 func TestResolveThemePrecedence(t *testing.T) {
+	t.Setenv("TINY_THEME", "") // whatever the developer has exported
 	inline := &theme.Theme{Symbols: theme.Symbols{Prompt: ptr("A ")}}
 
 	// The wizard's own theme applies when nothing overrides it.
@@ -98,16 +117,7 @@ func TestWriteAnswersToFile(t *testing.T) {
 // carries nothing but the payload, so `tiny w.yaml | jq` works while a human
 // answers the questions.
 func TestStdoutCarriesOnlyThePayload(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the binary; skipped under -short")
-	}
-	bin := filepath.Join(t.TempDir(), binaryName)
-	build := exec.Command("go", "build", "-o", bin, ".")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building tiny: %v\n%s", err, out)
-	}
-
-	cmd := exec.Command(bin, filepath.Join("..", "..", "examples", "quickstart.yaml"))
+	cmd := tinyCommand(filepath.Join("..", "..", "examples", "quickstart.yaml"))
 	cmd.Stdin = strings.NewReader("2\nDemo\nn\n4\n")
 	var stdout, stderr strings.Builder
 	cmd.Stdout = &stdout
@@ -130,15 +140,6 @@ func TestStdoutCarriesOnlyThePayload(t *testing.T) {
 // A caller should never have to invent a temp file just to ask a question:
 // piping the spec in must work, and the answers must still come back on stdout.
 func TestSpecFromStdin(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the binary; skipped under -short")
-	}
-	bin := filepath.Join(t.TempDir(), binaryName)
-	build := exec.Command("go", "build", "-o", bin, ".")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building tiny: %v\n%s", err, out)
-	}
-
 	const spec = `
 steps:
   - type: select
@@ -147,7 +148,7 @@ steps:
     options: [SwiftUI, UIKit]
     default: SwiftUI
 `
-	cmd := exec.Command(bin, "-defaults", "-")
+	cmd := tinyCommand("-defaults", "-")
 	cmd.Stdin = strings.NewReader(spec)
 	var stdout, stderr strings.Builder
 	cmd.Stdout = &stdout
@@ -189,15 +190,7 @@ func ptr(s string) *string { return &s }
 
 // The short form must reach the same wizard as a spec file, end to end.
 func TestShortFormEndToEnd(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the binary; skipped under -short")
-	}
-	bin := filepath.Join(t.TempDir(), binaryName)
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
-		t.Fatalf("building tiny: %v\n%s", err, out)
-	}
-
-	cmd := exec.Command(bin, "-defaults", "-compact",
+	cmd := tinyCommand("-defaults", "-compact",
 		"select", "framework", "SwiftUI", "UIKit", "+", "confirm", "git", "yes")
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -212,18 +205,11 @@ func TestShortFormEndToEnd(t *testing.T) {
 
 // A spec file whose name happens to be a step type is still reachable.
 func TestPathBeatsShortTypeWhenQualified(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds the binary; skipped under -short")
-	}
 	dir := t.TempDir()
-	bin := filepath.Join(dir, binaryName)
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
-		t.Fatalf("building tiny: %v\n%s", err, out)
-	}
 	specPath := filepath.Join(dir, "select")
 	writeFile(t, specPath, "steps:\n  - {type: input, key: k, title: K, default: v}\n")
 
-	cmd := exec.Command(bin, "-defaults", "-compact", specPath)
+	cmd := tinyCommand("-defaults", "-compact", specPath)
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -235,7 +221,7 @@ func TestPathBeatsShortTypeWhenQualified(t *testing.T) {
 }
 
 // binaryName is what a freshly built tiny is called on this platform.
-// Windows will not exec a file without the .exe suffix, which is how four
+// Windows will not exec a file without the .exe suffix, which is how
 // end-to-end tests here failed the first time they ever ran on it — the repo
 // had only ever been built on macOS and Linux.
 var binaryName = func() string {
