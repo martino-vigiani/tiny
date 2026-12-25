@@ -35,7 +35,7 @@ internal/theme/         The look: Theme (declarative YAML form), the built-in pr
                         into the exact strings widgets print.
 internal/keys/          Keystroke decoding and raw-mode ownership. A leaf, like
                         theme: stdlib plus x/term, nothing from the rest of tiny.
-internal/widgets/       Widget contract (registry + Register/RegisterTest) plus the 12
+internal/widgets/       Widget contract (registry + Register/RegisterTest) plus the 13
                         widgets (one file each), the themed render helpers, the live
                         picker (pick.go) and its frame accounting (frame.go).
 internal/runner/        Execution: runner.go (Run + JSON/YAML/env serializers),
@@ -139,7 +139,7 @@ drives the widget and suppresses raw mode, so no test ever touches a terminal.
    extends `TestDefaultsInteractiveParity`) and add a widget test file
    `internal/widgets/<type>_test.go` covering interactive input, EOF, and validation.
 5. **Docs:** document the type in `SPEC.md` (when to use, fields, input, return type,
-   default semantics, validation) and add it to the 12-type list in `README.md`.
+   default semantics, validation) and add it to the 13-type list in `README.md`.
 
 ## Adding a theme symbol or style
 

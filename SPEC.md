@@ -97,7 +97,7 @@ steps:
 
 | Field         | Type                 | Default | Applies to                                      | Notes                                                                 |
 |---------------|----------------------|---------|-------------------------------------------------|-----------------------------------------------------------------------|
-| `type`        | string               | —       | all (required)                                  | One of the 12 types below.                                            |
+| `type`        | string               | —       | all (required)                                  | One of the 13 types below.                                            |
 | `key`         | string               | —       | all (required)                                  | Unique per wizard; must match `^[A-Za-z0-9][A-Za-z0-9_.-]*$`. Used as the answer key. |
 | `title`       | string               | `""`    | all                                             | Short line printed as the section header; also the prompt fallback.   |
 | `prompt`      | string               | `""`    | all                                             | Overrides `title` as the displayed header/prompt text.                |
@@ -1031,7 +1031,8 @@ steps:
 
 ### Complete reference example
 
-`examples/full.yaml` exercises all 12 types with valid defaults and is the best template:
+`examples/full.yaml` exercises 12 of the 13 types (all except `file`) with valid defaults and is
+the best template:
 
 ```sh
 tiny -defaults examples/full.yaml
