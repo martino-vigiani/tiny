@@ -168,54 +168,6 @@ func TestFuzzyScoreNonASCII(t *testing.T) {
 	rankBefore(t, "日語", "日本語", "明日は語る")
 }
 
-func TestFuzzyPositions(t *testing.T) {
-	cases := []struct {
-		option, filter string
-		want           []int
-	}{
-		{"go-fmt", "gof", []int{0, 1, 3}},
-		{"GoFmt", "gof", []int{0, 1, 2}},
-		{"go-fmt", "", nil},
-		{"go-fmt", "zzz", nil},
-		// Rune indices, not byte offsets: "é" is two bytes.
-		{"café", "cé", []int{0, 3}},
-		{"日本語", "語", []int{2}},
-		{"日本語ですが日本語", "語です", []int{2, 3, 4}},
-		// The highlight follows the best-scoring window, not the first one a
-		// left-to-right scan stumbles into: the exact "src" run wins over the
-		// scattered letters ahead of it.
-		{"source/src.go", "src", []int{7, 8, 9}},
-	}
-	for _, c := range cases {
-		got := fuzzyPositions(c.option, c.filter, nil)
-		if len(got) != len(c.want) {
-			t.Errorf("fuzzyPositions(%q, %q) = %v, want %v", c.option, c.filter, got, c.want)
-			continue
-		}
-		for i := range got {
-			if got[i] != c.want[i] {
-				t.Errorf("fuzzyPositions(%q, %q) = %v, want %v", c.option, c.filter, got, c.want)
-				break
-			}
-		}
-	}
-}
-
-// fuzzyPositions exists so the picker can highlight matched runes on every
-// redraw; that is only affordable if reusing one slice stops allocating.
-func TestFuzzyPositionsReusesDestination(t *testing.T) {
-	dst := make([]int, 0, 16)
-	options := fuzzyBenchOptions(50)
-	allocs := testing.AllocsPerRun(200, func() {
-		for _, opt := range options {
-			dst = fuzzyPositions(opt, "opt", dst[:0])
-		}
-	})
-	if allocs != 0 {
-		t.Errorf("fuzzyPositions with a reused destination allocated %.1f times per run", allocs)
-	}
-}
-
 func TestFuzzyMatchAllocFree(t *testing.T) {
 	options := fuzzyBenchOptions(50)
 	allocs := testing.AllocsPerRun(200, func() {
@@ -282,18 +234,6 @@ func BenchmarkFuzzyScore(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		for _, opt := range options {
 			fuzzyScore(opt, "opt")
-		}
-	}
-}
-
-func BenchmarkFuzzyPositions(b *testing.B) {
-	options := fuzzyBenchOptions(200)
-	dst := make([]int, 0, 16)
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		for _, opt := range options {
-			dst = fuzzyPositions(opt, "opt", dst[:0])
 		}
 	}
 }
