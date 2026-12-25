@@ -2,7 +2,6 @@ package widgets
 
 import (
 	"context"
-	"slices"
 	"strconv"
 
 	"github.com/martino-vigiani/tiny/internal/spec"
@@ -21,7 +20,6 @@ func (searchWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, error)
 	if env.rich() {
 		return richFilter(ctx, s, env, matchSubstring)
 	}
-	match := matcherFor(s.Match, matchSubstring)
 	PrintHeader(env, s.Prompt())
 	for {
 		if err := ctx.Err(); err != nil {
@@ -41,7 +39,8 @@ func (searchWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, error)
 			}
 			return "", nil
 		}
-		matches := filterMatching(s.Options, query, match, s.Match == spec.MatchFuzzy)
+		found := narrow(s, query, matchSubstring)
+		matches := found.Options
 		if len(matches) == 0 {
 			// With allow_custom the typed text is itself a valid answer, which
 			// is what makes a search step usable for values that are suggested
@@ -52,7 +51,7 @@ func (searchWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, error)
 			PrintError(env, "No matches, try again.")
 			continue
 		}
-		PrintListHeight(env, matches, -1, s.Height)
+		PrintStepList(env, found, -1, s.Height)
 		for {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -85,25 +84,34 @@ func (searchWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, error)
 	}
 }
 
-// filterMatching returns the options a filter accepts.
+// narrow returns the step with only the options a filter accepts, each still
+// with its label and description.
 //
-// A fuzzy step gets them ranked best-match first, exactly as the live prompt
-// ranks them. Without that the two ways of drawing the same step would present
-// the matches in different orders, and "the second one" would mean different
-// things — which is the presentation guarantee broken.
-func filterMatching(options []string, query string, match matchFunc, rank bool) []string {
-	out := make([]string, 0, len(options))
-	for _, opt := range options {
-		if match(opt, query) {
-			out = append(out, opt)
-		}
+// It filters with the live prompt's own picker, so that the two ways of drawing
+// a step cannot disagree about what matches, under which of its names, or in
+// which order: "the second one" has to mean the same thing in both.
+func narrow(s spec.Step, query string, match matchFunc) spec.Step {
+	p := newPicker(s, nil, false, match, "")
+	p.filter = query
+	p.refilter()
+
+	out := s
+	out.Options = make([]string, len(p.shown))
+	out.Labels, out.Descriptions = nil, nil
+	if len(s.Labels) > 0 {
+		out.Labels = make([]string, len(p.shown))
 	}
-	if rank && query != "" {
-		slices.SortStableFunc(out, func(a, b string) int {
-			sa, _ := fuzzyScore(a, query)
-			sb, _ := fuzzyScore(b, query)
-			return sb - sa
-		})
+	if len(s.Descriptions) > 0 {
+		out.Descriptions = make([]string, len(p.shown))
+	}
+	for to, from := range p.shown {
+		out.Options[to] = s.Options[from]
+		if out.Labels != nil {
+			out.Labels[to] = s.OptionLabel(from)
+		}
+		if out.Descriptions != nil {
+			out.Descriptions[to] = s.OptionDescription(from)
+		}
 	}
 	return out
 }
