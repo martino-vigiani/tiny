@@ -369,7 +369,7 @@ func TestSpinLongMessageIsClippedToWidth(t *testing.T) {
 		if !found {
 			continue // not a drawn frame (e.g. the leading HideCursor chunk)
 		}
-		if w := cellWidth(line); w > 19 { // width - 1, per animate's margin
+		if w := theme.DrawnCells(line); w > 19 { // width - 1, per animate's margin
 			t.Errorf("drawn line %q = %d cells, want at most 19 (width 20 minus margin)", line, w)
 		}
 	}
@@ -378,7 +378,7 @@ func TestSpinLongMessageIsClippedToWidth(t *testing.T) {
 	}
 }
 
-// Same clipping, but with a CJK message: cellWidth must count a wide
+// Same clipping, but with a CJK message: theme.DrawnCells must count a wide
 // ideograph as two columns, not one, or the line silently overflows the
 // terminal by up to 2x.
 func TestSpinCJKMessageIsClippedByCellsNotRunes(t *testing.T) {
@@ -398,7 +398,7 @@ func TestSpinCJKMessageIsClippedByCellsNotRunes(t *testing.T) {
 		if !found {
 			continue
 		}
-		if w := cellWidth(line); w > 19 {
+		if w := theme.DrawnCells(line); w > 19 {
 			t.Errorf("drawn line %q = %d cells, want at most 19", line, w)
 		}
 	}
