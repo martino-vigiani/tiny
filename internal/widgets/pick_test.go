@@ -331,3 +331,38 @@ func TestRichMultiselectAsksAgainBelowTheMinimum(t *testing.T) {
 		t.Errorf("answer = %v, UI = %q", got, out.String())
 	}
 }
+
+// A line as wide as the terminal wraps, and from then on every redraw winds
+// back to the wrong row. The widths a theme adds around the text — header
+// decoration, note prefix, checkboxes — used to be left out of the count.
+func TestRichFrameNeverReachesTheLastColumn(t *testing.T) {
+	long := strings.Repeat("a long text 🚀 世界 ", 6)
+	s := withOptions(step(spec.TypeMultiselect), "one", long, "✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅✅")
+	s.Title = long
+	s.Descriptions = []string{long, long, "short"}
+
+	for _, name := range theme.PresetNames() {
+		preset, _ := theme.Preset(name)
+		for width := 16; width <= 70; width++ {
+			for _, typed := range []string{"", "o", strings.Repeat("o ", 40)} {
+				var script []keys.Key
+				for _, r := range typed {
+					script = append(script, runeKey(r))
+				}
+				env, out := richEnv(t, append(script, key(keys.CtrlC)), width, 24)
+				resolved, err := theme.Resolve(preset, true)
+				if err != nil {
+					t.Fatal(err)
+				}
+				env.Theme = resolved
+				_, _ = widgets.RunStep(context.Background(), s, env)
+				_, frames, _ := strings.Cut(out.String(), theme.HideCursor)
+				for _, line := range strings.FieldsFunc(frames, func(r rune) bool { return r == '\n' || r == '\r' }) {
+					if got := theme.DrawnCells(line); got >= width {
+						t.Fatalf("%s at width %d drew %d cells: %q", name, width, got, line)
+					}
+				}
+			}
+		}
+	}
+}

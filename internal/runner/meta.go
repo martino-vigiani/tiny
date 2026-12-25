@@ -15,7 +15,6 @@ package runner
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -96,21 +95,4 @@ func skippedSteps(answers map[string]any, wiz *spec.Wizard) string {
 		}
 	}
 	return strings.Join(out, ",")
-}
-
-// MetaOf returns the meta block of a payload, and whether it had one. It is
-// how a consumer reads back what produced the answers it is about to act on.
-func MetaOf(answers map[string]any) (map[string]string, bool) {
-	m, ok := answers[MetaKey].(map[string]string)
-	return m, ok
-}
-
-// SortedKeys is the deterministic order a meta block is printed in.
-func SortedKeys(m map[string]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }

@@ -43,7 +43,7 @@ func TestMetaRecordsTheRun(t *testing.T) {
 		Ended:   start.Add(1500 * time.Millisecond),
 	}.Attach(answers, wiz)
 
-	m, ok := MetaOf(answers)
+	m, ok := answers[MetaKey].(map[string]string)
 	if !ok {
 		t.Fatal("the meta block is missing or not a string map")
 	}
@@ -75,7 +75,7 @@ func TestSpecHashTracksTheSpec(t *testing.T) {
 	hash := func(spec string) string {
 		answers := map[string]any{}
 		Meta{Spec: []byte(spec)}.Attach(answers, wiz)
-		m, _ := MetaOf(answers)
+		m, _ := answers[MetaKey].(map[string]string)
 		return m["spec_sha256"]
 	}
 	if hash("a: 1") != hash("a: 1") {
@@ -92,7 +92,7 @@ func TestNoSkippedStepsLeavesTheFieldOut(t *testing.T) {
 	wiz := metaWizard(t)
 	answers := map[string]any{"db": true, "engine": "postgres"}
 	Meta{Version: "v0"}.Attach(answers, wiz)
-	m, _ := MetaOf(answers)
+	m, _ := answers[MetaKey].(map[string]string)
 	if _, present := m["skipped"]; present {
 		t.Errorf("skipped = %q on a run that skipped nothing", m["skipped"])
 	}

@@ -66,13 +66,13 @@ func BenchmarkPrintList20(b *testing.B) {
 
 func BenchmarkPrintListMarked20(b *testing.B) {
 	env := benchEnv(bufio.NewReader(strings.NewReader("")))
-	items := benchOptions(20)
-	marked := make([]bool, len(items))
+	step := spec.Step{Options: benchOptions(20)}
+	marked := make([]bool, len(step.Options))
 	marked[3], marked[7], marked[11] = true, true, true
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		PrintListMarked(env, items, marked)
+		PrintStepListMarked(env, step, marked, 0)
 	}
 }
 
