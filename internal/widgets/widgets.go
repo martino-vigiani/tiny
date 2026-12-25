@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 
@@ -260,7 +261,7 @@ func unexpectedEOF(key string) error {
 }
 
 // appendText appends text from a spec — a title, an option, a hint — with the
-// control characters removed.
+// control characters and invalid UTF-8 removed.
 //
 // A spec is data from an untrusted source: it can be mailed to you, generated
 // from an issue, or piped in with `curl`. Written verbatim, an option
@@ -271,30 +272,27 @@ func unexpectedEOF(key string) error {
 func (e *Env) appendText(text string) {
 	start := 0
 	for i := 0; i < len(text); {
-		n := controlLen(text, i)
-		if n == 0 {
-			i++
-			continue
+		size, drawn := nextDrawn(text[i:])
+		if !drawn {
+			e.buf = append(e.buf, text[start:i]...)
+			start = i + size
 		}
-		e.buf = append(e.buf, text[start:i]...)
-		i += n
-		start = i
+		i += size
 	}
 	e.buf = append(e.buf, text[start:]...)
 }
 
-// controlLen returns how many bytes the control character at text[i] takes, or
-// 0 when there is none. Besides C0 and DEL it covers C1 (U+0080 to U+009F):
-// U+009B alone starts a control sequence in terminals that honour it.
-func controlLen(text string, i int) int {
-	switch c := text[i]; {
-	case c < 0x20, c == 0x7f:
-		return 1
-	case c == 0xc2 && i+1 < len(text) && text[i+1] >= 0x80 && text[i+1] <= 0x9f:
-		return 2
-	default:
-		return 0
+// nextDrawn measures the character text starts with and reports whether it may
+// be drawn. Control characters may not, C1 (U+0080 to U+009F) included: U+009B
+// alone starts a control sequence in terminals that honour it. Nor may a byte
+// that is not UTF-8, as a file name can hold: once the character between two
+// such bytes is removed, they can join into a control.
+func nextDrawn(text string) (size int, drawn bool) {
+	if c := text[0]; c < utf8.RuneSelf {
+		return 1, c >= 0x20 && c != 0x7f
 	}
+	r, size := utf8.DecodeRuneInString(text)
+	return size, !(r == utf8.RuneError && size == 1) && r > 0x9f
 }
 
 // PrintHeader renders a step's section title through the theme.
@@ -506,12 +504,14 @@ func Hint(env *Env, text string) string {
 // stripControl is appendText for text that has to stay a string. It copies only
 // when there is something to remove.
 func stripControl(text string) string {
-	for i := 0; i < len(text); i++ {
-		if controlLen(text, i) > 0 {
+	for i := 0; i < len(text); {
+		size, drawn := nextDrawn(text[i:])
+		if !drawn {
 			var e Env
 			e.appendText(text)
 			return string(e.buf)
 		}
+		i += size
 	}
 	return text
 }

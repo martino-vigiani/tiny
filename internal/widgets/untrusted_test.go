@@ -47,3 +47,16 @@ func TestSpecTextCannotDriveTheTerminal(t *testing.T) {
 		}
 	}
 }
+
+// Bytes that are not UTF-8 are dropped before they can join into a control: a
+// file name can hold them, and removing the ESC here would leave U+009B.
+func TestRemovalCannotBuildAControl(t *testing.T) {
+	for in, want := range map[string]string{
+		"a\xc2\x1b\x9bb": "ab", "a\xc2\xc2\x9b\x9bb": "ab", "a\x9bb": "ab", "a\u009bb": "ab",
+		"caffè 日本 🚀 \ufffd": "caffè 日本 🚀 \ufffd",
+	} {
+		if got := stripControl(in); got != want {
+			t.Errorf("stripControl(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

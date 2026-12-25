@@ -21,6 +21,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/term"
@@ -152,19 +153,16 @@ func (u *UI) Styled(open, text, close string) string {
 func sanitizeText(s string, keepTab, keepNewline bool) string {
 	var b strings.Builder
 	b.Grow(len(s))
-	for i := 0; i < len(s); i++ {
-		c := s[i]
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
 		switch {
-		case c == 0xc2 && i+1 < len(s) && s[i+1] >= 0x80 && s[i+1] <= 0x9f:
-			i++ // a C1 control, two bytes in UTF-8
-			continue
-		case c >= 0x20 && c != 0x7f:
-		case keepTab && c == '\t':
-		case keepNewline && c == '\n':
-		default:
-			continue
+		case r == utf8.RuneError && size == 1:
+			// Not UTF-8. Kept, two such bytes could join into a C1 control
+			// once the character between them is removed.
+		case keepTab && r == '\t', keepNewline && r == '\n', !unicode.IsControl(r):
+			b.WriteString(s[i : i+size])
 		}
-		b.WriteByte(c)
+		i += size
 	}
 	return b.String()
 }

@@ -80,3 +80,15 @@ func TestMisplacedGlobalFlagIsRecognised(t *testing.T) {
 		t.Errorf("a literal word after -- was reported as misplaced: %q", got)
 	}
 }
+
+// Removing a character must not let the bytes around it join into a control.
+func TestSanitizeTextCannotBuildAControl(t *testing.T) {
+	for in, want := range map[string]string{
+		"a\xc2\x1b\x9bb": "ab", "a\xc2\xc2\x9b\x9bb": "ab", "a\x9bb": "ab", "a\u009bb": "ab",
+		"caffè 日本 🚀 \ufffd\t\n": "caffè 日本 🚀 \ufffd\t\n",
+	} {
+		if got := sanitizeText(in, true, true); got != want {
+			t.Errorf("sanitizeText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
