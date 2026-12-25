@@ -236,7 +236,12 @@ func readPasswordInput(env *Env) (value string, eof bool, err error) {
 		return "", false, err
 	}
 	if env.IsTTY {
+		guard, err := keys.Guard(env.StdinFd)
+		if err != nil {
+			return "", false, err
+		}
 		b, err := term.ReadPassword(env.StdinFd)
+		_ = guard.Close()
 		WriteUI(env, "\n")
 		if err != nil {
 			return "", false, err

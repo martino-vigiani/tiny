@@ -37,11 +37,26 @@ func EnterRaw(fd int) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	return track(fd, state), nil
+}
+
+// Guard registers fd's current state for restoration without changing it, for
+// a caller about to hand the terminal to something that will: a password read
+// turns echo off, and a signal exits before that read can turn it back on.
+func Guard(fd int) (*Session, error) {
+	state, err := term.GetState(fd)
+	if err != nil {
+		return nil, err
+	}
+	return track(fd, state), nil
+}
+
+func track(fd int, state *term.State) *Session {
 	s := &Session{fd: fd, state: state}
 	activeMu.Lock()
 	active = append(active, s)
 	activeMu.Unlock()
-	return s, nil
+	return s
 }
 
 // Close restores the terminal. It is safe to call more than once, and safe to
