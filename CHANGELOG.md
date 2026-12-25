@@ -16,8 +16,8 @@
 ### Fixed
 
 - **`-answers` keeps values whole:** an option or a mapping value may contain a
-  comma, and `1.10`, `007` and unquoted dates keep their spelling. A list
-  element that is not an option is still split at commas.
+  comma, and `1.10`, `007` and unquoted dates keep their spelling. A
+  multiselect element that is not an option is still split at commas.
 - **`tiny <(generate-spec)`** works: the spec is read once. `/dev/stdin` behaves
   like `-`.
 - **Labels in the numbered prompt:** `search`, `autocomplete` and a `select`
