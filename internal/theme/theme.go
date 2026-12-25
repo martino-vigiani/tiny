@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -382,6 +384,63 @@ func mergeStyles(base, over Styles) Styles {
 	pick(&base.Selected, over.Selected)
 	pick(&base.Filter, over.Filter)
 	return base
+}
+
+// WithoutControls returns the theme with control characters removed from its
+// symbols, except what a symbol has a use for: tabs, newlines, and color
+// sequences, since some symbols have no style of their own.
+//
+// It is for a theme that arrived inside a spec. Such a theme is as untrusted as
+// the spec's text, and a symbol is written to the terminal on every line.
+func (t Theme) WithoutControls() Theme {
+	s := &t.Symbols
+	for _, symbol := range []**string{
+		&s.HeaderPrefix, &s.HeaderSuffix, &s.Prompt, &s.Indent, &s.DefaultMarker,
+		&s.ItemMarker, &s.Bullet, &s.ErrorPrefix, &s.NotePrefix, &s.HintOpen,
+		&s.HintClose, &s.TableRule, &s.Cursor, &s.CursorBlank, &s.Checked,
+		&s.Unchecked, &s.Caret, &s.Ellipsis,
+	} {
+		if *symbol != nil {
+			*symbol = ptr(withoutControls(**symbol))
+		}
+	}
+	return t
+}
+
+// withoutControls works on whole characters, so that removing one cannot join
+// its neighbours into another.
+func withoutControls(symbol string) string {
+	var b strings.Builder
+	for i := 0; i < len(symbol); {
+		if n := colorSequence(symbol[i:]); n > 0 {
+			b.WriteString(symbol[i : i+n])
+			i += n
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(symbol[i:])
+		if r == '\n' || r == '\t' || !unicode.IsControl(r) {
+			b.WriteRune(r)
+		}
+		i += size
+	}
+	return b.String()
+}
+
+// colorSequence is the length of the SGR sequence s starts with, or 0. SGR sets
+// color and weight and does nothing else.
+func colorSequence(s string) int {
+	if !strings.HasPrefix(s, "\x1b[") {
+		return 0
+	}
+	for i := 2; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == 'm':
+			return i + 1
+		case (c < '0' || c > '9') && c != ';' && c != ':':
+			return 0
+		}
+	}
+	return 0
 }
 
 func pick(dst **string, over *string) {

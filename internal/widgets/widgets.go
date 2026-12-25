@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 
@@ -265,7 +266,7 @@ func unexpectedEOF(key string) error {
 }
 
 // appendText appends text from a spec — a title, an option, a hint — with the
-// control characters removed.
+// control characters and invalid UTF-8 removed.
 //
 // A spec is data from an untrusted source: it can be mailed to you, generated
 // from an issue, or piped in with `curl`. Written verbatim, an option
@@ -275,14 +276,28 @@ func unexpectedEOF(key string) error {
 // wizard, not from the spec.
 func (e *Env) appendText(text string) {
 	start := 0
-	for i := 0; i < len(text); i++ {
-		if c := text[i]; c >= 0x20 && c != 0x7f {
-			continue
+	for i := 0; i < len(text); {
+		size, drawn := nextDrawn(text[i:])
+		if !drawn {
+			e.buf = append(e.buf, text[start:i]...)
+			start = i + size
 		}
-		e.buf = append(e.buf, text[start:i]...)
-		start = i + 1
+		i += size
 	}
 	e.buf = append(e.buf, text[start:]...)
+}
+
+// nextDrawn measures the character text starts with and reports whether it may
+// be drawn. Control characters may not, C1 (U+0080 to U+009F) included: U+009B
+// alone starts a control sequence in terminals that honour it. Nor may a byte
+// that is not UTF-8, as a file name can hold: once the character between two
+// such bytes is removed, they can join into a control.
+func nextDrawn(text string) (size int, drawn bool) {
+	if c := text[0]; c < utf8.RuneSelf {
+		return 1, c >= 0x20 && c != 0x7f
+	}
+	r, size := utf8.DecodeRuneInString(text)
+	return size, !(r == utf8.RuneError && size == 1) && r > 0x9f
 }
 
 // PrintHeader renders a step's section title through the theme.
@@ -463,10 +478,26 @@ func PrintNotef(env *Env, format string, a ...any) {
 }
 
 // Hint wraps text in the theme's hint delimiters and style, for the inline
-// "[default]" markers widgets append to their prompt.
+// "[default]" markers widgets append to their prompt. The text is stripped here
+// because PrintPrompt writes it as is: by then it carries the theme's escapes.
 func Hint(env *Env, text string) string {
 	t := env.look()
-	return t.HintOpen + text + t.HintClose
+	return t.HintOpen + stripControl(text) + t.HintClose
+}
+
+// stripControl is appendText for text that has to stay a string. It copies only
+// when there is something to remove.
+func stripControl(text string) string {
+	for i := 0; i < len(text); {
+		size, drawn := nextDrawn(text[i:])
+		if !drawn {
+			var e Env
+			e.appendText(text)
+			return string(e.buf)
+		}
+		i += size
+	}
+	return text
 }
 
 // indexFold returns the position of the first option equal to value, ignoring

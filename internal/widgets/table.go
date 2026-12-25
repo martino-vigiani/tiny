@@ -4,7 +4,6 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/martino-vigiani/tiny/internal/spec"
 )
@@ -70,7 +69,7 @@ func (tableWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, error) 
 }
 
 // renderTable draws the step's table. Column widths are the widest cell across
-// the headers and every row in runes, plus two spaces of padding. When only
+// the headers and every row in terminal columns, plus two spaces of padding. When only
 // headers are present, only the header row and separator are shown.
 func renderTable(env *Env, s spec.Step) {
 	numCols := len(s.Headers)
@@ -83,11 +82,11 @@ func renderTable(env *Env, s spec.Step) {
 	for j := 0; j < numCols; j++ {
 		w := 0
 		if j < len(s.Headers) {
-			w = utf8.RuneCountInString(s.Headers[j])
+			w = cellWidth(oneLine(s.Headers[j]))
 		}
 		for _, row := range s.Rows {
-			if j < len(row) && utf8.RuneCountInString(row[j]) > w {
-				w = utf8.RuneCountInString(row[j])
+			if j < len(row) {
+				w = max(w, cellWidth(oneLine(row[j])))
 			}
 		}
 		widths[j] = w + 2
@@ -96,7 +95,7 @@ func renderTable(env *Env, s spec.Step) {
 	if len(s.Headers) > 0 {
 		env.buf = append(env.buf, t.TableHeaderOpen...)
 		for j, h := range s.Headers {
-			env.buf = appendPadded(env.buf, h, widths[j])
+			env.appendPadded(h, widths[j])
 		}
 		env.buf = append(env.buf, t.TableHeaderClose...)
 		env.buf = append(env.buf, '\n')
@@ -113,21 +112,31 @@ func renderTable(env *Env, s spec.Step) {
 			if j < len(row) {
 				cell = row[j]
 			}
-			env.buf = appendPadded(env.buf, cell, widths[j])
+			env.appendPadded(cell, widths[j])
 		}
 		env.buf = append(env.buf, '\n')
 	}
 	env.emit()
 }
 
-// appendPadded appends cell to dst, right-padded with spaces to width runes.
-// It replaces the %-*s formatting the table used to do per cell.
-func appendPadded(dst []byte, cell string, width int) []byte {
-	dst = append(dst, cell...)
-	for pad := width - utf8.RuneCountInString(cell); pad > 0; pad-- {
-		dst = append(dst, ' ')
+// oneLine turns the tabs and line breaks of a cell into spaces. A cell is one
+// line, and dropping them with the other controls would join two words.
+func oneLine(cell string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\t' || r == '\n' || r == '\r' {
+			return ' '
+		}
+		return r
+	}, cell)
+}
+
+// appendPadded appends a cell, right-padded with spaces to width columns.
+func (e *Env) appendPadded(cell string, width int) {
+	cell = oneLine(cell)
+	e.appendText(cell)
+	for pad := width - cellWidth(cell); pad > 0; pad-- {
+		e.buf = append(e.buf, ' ')
 	}
-	return dst
 }
 
 // tableAnswer converts a chosen row into the step's answer: the row index by

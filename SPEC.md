@@ -433,7 +433,7 @@ Display tabular data; optionally pick a row.
 - **Fields:** `headers` and `rows` (at least one of the two must be non-empty), `selectable`
   (optional bool).
 - **Input:** the table is rendered with column widths derived from the widest cell (in
-  runes, plus two spaces of padding). Non-selectable: `Press enter to continue.` and the
+  terminal columns, plus two spaces of padding). Non-selectable: `Press enter to continue.` and the
   step answers `nil`. Selectable: `Select row (number), empty for default: ` — answer by
   **number, 1-based** (the returned value is `n - 1`); empty input takes the default.
 - **Returns:** `int` — the **0-based row index** when `selectable: true`; otherwise `nil`
