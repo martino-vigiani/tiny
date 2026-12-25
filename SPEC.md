@@ -768,14 +768,14 @@ workers: 2
 - `nil` values are **omitted entirely** (no line).
 
 **Quoting.** An answer is arbitrary user text, so values containing anything outside
-`[A-Za-z0-9_-./:@%+,=]` are wrapped in single quotes with embedded quotes escaped. This
+`[A-Za-z0-9_-./:@%+,]` are wrapped in single quotes with embedded quotes escaped. This
 makes `eval "$(tiny -format env w.yaml)"` safe even when an answer contains a space, a
 quote or a `;`.
 
 **Key names.** Wizard keys may contain `.` and `-`, which no shell accepts in a variable
 name, so they are normalised to `_` (`project.name` → `project_name`). Two keys that
-normalise to the same identifier are a hard error (exit `1`) rather than a silently
-dropped answer.
+normalise to the same identifier, the entries of a mapping included, are a hard error
+(exit `1`) rather than a silently dropped answer.
 
 ```sh
 framework=SwiftUI

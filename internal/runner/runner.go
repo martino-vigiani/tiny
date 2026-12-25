@@ -111,6 +111,17 @@ func PrintEnv(w io.Writer, answers map[string]any) error {
 			return fmt.Errorf("keys %q and %q both map to env name %q", prev, k, name)
 		}
 		seen[name] = k
+		// A mapping prints a line per entry, so its entries can collide with
+		// each other or with another step.
+		if entries, ok := answers[k].(map[string]string); ok {
+			for _, mk := range sortedMapKeys(entries) {
+				entry, from := name+"_"+envKey(mk), k+"."+mk
+				if prev, dup := seen[entry]; dup {
+					return fmt.Errorf("keys %q and %q both map to env name %q", prev, from, entry)
+				}
+				seen[entry] = from
+			}
+		}
 		if err := writeEnvValue(w, name, answers[k]); err != nil {
 			return err
 		}
@@ -166,12 +177,14 @@ func shellQuote(v string) string {
 	return b.String()
 }
 
+// '=' is not in the safe set: zsh reads `k==ls` as the path of ls, and stops
+// the whole eval when there is no such command.
 func needsQuoting(v string) bool {
 	for i := 0; i < len(v); i++ {
 		c := v[i]
 		switch {
 		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
-		case c == '_', c == '-', c == '.', c == '/', c == ':', c == '@', c == '%', c == '+', c == ',', c == '=':
+		case c == '_', c == '-', c == '.', c == '/', c == ':', c == '@', c == '%', c == '+', c == ',':
 		default:
 			return true
 		}
@@ -193,12 +206,7 @@ func writeEnvValue(w io.Writer, key string, v any) error {
 		_, err := fmt.Fprintf(w, "%s=%s\n", key, shellQuote(strings.Join(t, ", ")))
 		return err
 	case map[string]string:
-		mk := make([]string, 0, len(t))
-		for k := range t {
-			mk = append(mk, k)
-		}
-		sort.Strings(mk)
-		for _, k := range mk {
+		for _, k := range sortedMapKeys(t) {
 			if _, err := fmt.Fprintf(w, "%s_%s=%s\n", key, envKey(k), shellQuote(t[k])); err != nil {
 				return err
 			}
