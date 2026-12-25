@@ -446,7 +446,7 @@ func splitPresetPairs(texts []string) (map[string]string, error) {
 func presetTableIndex(s spec.Step, value any) (int, error) {
 	if n, ok := value.(writtenNumber); ok {
 		s.Default = n.text // a first column of versions, say 1.10
-		if idx, err := tableIndex(s); err == nil {
+		if idx, err := spec.TableDefaultRow(s); err == nil {
 			return idx, nil
 		}
 	}
