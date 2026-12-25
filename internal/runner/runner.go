@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -101,13 +100,33 @@ func PrintYAML(w io.Writer, answers map[string]any) error {
 func PrintEnv(w io.Writer, answers map[string]any) error {
 	keys := sortedKeys(answers)
 	seen := make(map[string]string, len(keys))
-	for _, k := range keys {
-		name := envKey(k)
+	claim := func(name, from string) error {
 		if prev, dup := seen[name]; dup {
-			return fmt.Errorf("keys %q and %q both map to env name %q", prev, k, name)
+			return fmt.Errorf("keys %q and %q both map to env name %q", prev, from, name)
 		}
-		seen[name] = k
-		if err := writeEnvValue(w, name, answers[k]); err != nil {
+		seen[name] = from
+		return nil
+	}
+	// Every name is checked before the first line is written, so a refusal
+	// leaves nothing half-printed for a caller to eval. Only names that are
+	// printed count: nil has no line, and a mapping has one per entry.
+	for _, k := range keys {
+		switch v := answers[k].(type) {
+		case nil:
+		case map[string]string:
+			for _, entry := range sortedMapKeys(v) {
+				if err := claim(envKey(k)+"_"+envKey(entry), k+"."+entry); err != nil {
+					return err
+				}
+			}
+		default:
+			if err := claim(envKey(k), k); err != nil {
+				return err
+			}
+		}
+	}
+	for _, k := range keys {
+		if err := writeEnvValue(w, envKey(k), answers[k]); err != nil {
 			return err
 		}
 	}
@@ -162,12 +181,14 @@ func shellQuote(v string) string {
 	return b.String()
 }
 
+// '=' is not in the safe set: zsh reads `k==ls` as the path of ls, and stops
+// the whole eval when there is no such command.
 func needsQuoting(v string) bool {
 	for i := 0; i < len(v); i++ {
 		c := v[i]
 		switch {
 		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
-		case c == '_', c == '-', c == '.', c == '/', c == ':', c == '@', c == '%', c == '+', c == ',', c == '=':
+		case c == '_', c == '-', c == '.', c == '/', c == ':', c == '@', c == '%', c == '+', c == ',':
 		default:
 			return true
 		}
@@ -189,12 +210,7 @@ func writeEnvValue(w io.Writer, key string, v any) error {
 		_, err := fmt.Fprintf(w, "%s=%s\n", key, shellQuote(strings.Join(t, ", ")))
 		return err
 	case map[string]string:
-		mk := make([]string, 0, len(t))
-		for k := range t {
-			mk = append(mk, k)
-		}
-		sort.Strings(mk)
-		for _, k := range mk {
+		for _, k := range sortedMapKeys(t) {
 			if _, err := fmt.Fprintf(w, "%s_%s=%s\n", key, envKey(k), shellQuote(t[k])); err != nil {
 				return err
 			}
