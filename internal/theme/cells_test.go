@@ -9,8 +9,8 @@ import (
 func TestRuneCells(t *testing.T) {
 	for want, runes := range map[int]string{
 		0: "\x1b\n\u0085\u0300\u200b",
-		1: "aé—❯◉○✓✗⚠─│█",
-		2: "世한ア🎉🚀🟢🧪🫠✅❌⭐⚡⏳",
+		1: "aé—❯◉○✓✗⚠─│█🛠🛡",
+		2: "世한ア🎉🚀🛒🆕🟢🧪🫠✅❌⭐⚡⏳",
 	} {
 		for _, r := range runes {
 			if got := theme.RuneCells(r); got != want {

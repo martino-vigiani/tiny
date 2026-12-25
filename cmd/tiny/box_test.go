@@ -117,7 +117,7 @@ func TestBoxWrapsOnSpaces(t *testing.T) {
 	// whole words from the input).
 	var words []string
 	for _, l := range ls {
-		if got := cellWidth(l); got != 20 {
+		if got := theme.DrawnCells(l); got != 20 {
 			t.Errorf("line %q is %d cells wide, want 20", l, got)
 		}
 		words = append(words, strings.Fields(strings.Trim(l, "│┌┐└┘─ "))...)

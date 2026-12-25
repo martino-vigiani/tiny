@@ -31,7 +31,10 @@ func RuneCells(r rune) int {
 		r >= 0xff00 && r <= 0xff60,   // fullwidth forms
 		r >= 0xffe0 && r <= 0xffe6,   // fullwidth signs
 		r >= 0x1f300 && r <= 0x1f64f, // emoji
-		r >= 0x1f680 && r <= 0x1f6ff, // transport
+		r >= 0x1f680 && r <= 0x1f6c5, // transport; the gaps are narrow symbols
+		r == 0x1f6cc, r >= 0x1f6d0 && r <= 0x1f6d2, r >= 0x1f6d5 && r <= 0x1f6d7,
+		r >= 0x1f6dc && r <= 0x1f6df, r == 0x1f6eb, r == 0x1f6ec, r >= 0x1f6f4 && r <= 0x1f6fc,
+		r == 0x1f18e, r >= 0x1f191 && r <= 0x1f19a, // squared words, such as NEW
 		r >= 0x1f7e0 && r <= 0x1f7f0, // colored circles and squares
 		r >= 0x1f900 && r <= 0x1f9ff,
 		r >= 0x1fa70 && r <= 0x1faff,
