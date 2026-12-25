@@ -16,6 +16,9 @@
   only a file picked from the listing did; `-defaults`, `-set`, `-answers` and a
   default outside the listing gave the path as written. A `when:` that compares
   the answer with a relative path no longer holds.
+- **`-format env` refuses entries that share a name:** a mapping with both `a-b`
+  and `a.b` printed the same variable twice and lost an answer. Any collision is
+  now reported before the first line is printed.
 - **A multiselect default outside `min_select`/`max_select`** is refused at the
   prompt too, as `-defaults` already did.
 - **A live `select`, `search` or `autocomplete` keeps asking** when Enter is
@@ -47,6 +50,9 @@
 
 ### Security
 
+- **`-format env` quotes values that contain `=`.** zsh expands a leading `=`,
+  so `eval` turned the answer `=ls` into `/bin/ls`. A program that parses the
+  lines without a shell now meets quotes around such values.
 - **Control characters are removed** from all spec text the UI draws: table
   cells, hints, error messages and the symbols of an inline `theme:`, which keep
   colors, tabs and line breaks. A spec could use them to drive the terminal.
