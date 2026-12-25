@@ -17,7 +17,6 @@ package runner
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"sort"
 	"strconv"
@@ -366,9 +365,6 @@ func presetForStep(s spec.Step, value any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if math.IsInf(f, 0) || math.IsNaN(f) {
-			return nil, fmt.Errorf("%q is not a finite number", raw)
-		}
 		if s.Min != nil && f < *s.Min {
 			return nil, fmt.Errorf("%v is below min %v", f, *s.Min)
 		}
@@ -462,5 +458,5 @@ func presetTableIndex(s spec.Step, value any) (int, error) {
 		return n - 1, nil
 	}
 	s.Default = raw
-	return tableIndex(s)
+	return spec.TableDefaultRow(s)
 }

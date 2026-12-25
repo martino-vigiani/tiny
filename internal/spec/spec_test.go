@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -283,5 +284,34 @@ func TestToStringMapReadsAnEmptyValueAsEmpty(t *testing.T) {
 	}
 	if got["a"] != "" || got["b"] != "1" {
 		t.Errorf("ToStringMap() = %#v", got)
+	}
+}
+
+// NaN passes every range check, and JSON can write neither it nor an infinity:
+// a default of .nan used to come out of -defaults as invalid JSON.
+func TestNonFiniteNumbersAreRefused(t *testing.T) {
+	for _, field := range []string{
+		"default: .nan", "default: .inf", "default: NaN, min: 1", `default: "-Inf"`,
+		"min: .nan", "max: .inf", "increment: .nan",
+	} {
+		if _, err := Parse([]byte("steps:\n  - {type: number, key: n, title: N, " + field + "}\n")); err == nil {
+			t.Errorf("%s was accepted", field)
+		}
+	}
+}
+
+func TestTableDefaultRow(t *testing.T) {
+	s := Step{Rows: [][]string{{"x"}, {"Y"}}}
+	for def, want := range map[any]int{0: 0, 1: 1, 1.0: 1, "y": 1} {
+		s.Default = def
+		if got, err := TableDefaultRow(s); err != nil || got != want {
+			t.Errorf("default %v = row %d, %v; want %d", def, got, err, want)
+		}
+	}
+	for _, def := range []any{-1, 2, 0.5, 1e300, math.NaN(), "z", true, nil} {
+		s.Default = def
+		if got, err := TableDefaultRow(s); err == nil {
+			t.Errorf("default %v was accepted as row %d", def, got)
+		}
 	}
 }
