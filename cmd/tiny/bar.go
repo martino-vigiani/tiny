@@ -134,11 +134,11 @@ func renderBar(current, total float64, label string, width int, glyphs barGlyphs
 	const brackets = 2 // "[" + "]"
 	const minBarCells = 1
 
-	fixed := brackets + 1 + cellWidth(pctStr) + 1 + cellWidth(countsStr)
+	fixed := brackets + 1 + theme.DrawnCells(pctStr) + 1 + theme.DrawnCells(countsStr)
 	if width < fixed+minBarCells {
 		// Not enough room for the counts: drop them first.
 		countsStr = ""
-		fixed = brackets + 1 + cellWidth(pctStr)
+		fixed = brackets + 1 + theme.DrawnCells(pctStr)
 	}
 	if width < fixed+minBarCells {
 		// Still not enough: the percentage goes too, leaving just the bar.
@@ -183,7 +183,7 @@ func renderBar(current, total float64, label string, width int, glyphs barGlyphs
 		b.WriteString(countsStr)
 	}
 
-	if used := cellWidth(b.String()); label != "" && width-used > 1 {
+	if used := theme.DrawnCells(b.String()); label != "" && width-used > 1 {
 		room := width - used - 1 // the separating space
 		b.WriteByte(' ')
 		b.WriteString(clipCells(label, room, ellipsis))
@@ -238,17 +238,17 @@ func clipCells(s string, limit int, ellipsis string) string {
 	if limit <= 0 {
 		return ""
 	}
-	if cellWidth(s) <= limit {
+	if theme.DrawnCells(s) <= limit {
 		return s
 	}
-	keep := limit - cellWidth(ellipsis)
+	keep := limit - theme.DrawnCells(ellipsis)
 	if keep < 0 {
 		keep = 0
 	}
 	cells := 0
 	cut := len(s)
 	for i, r := range s {
-		w := runeCells(r)
+		w := theme.RuneCells(r)
 		if cells+w > keep {
 			cut = i
 			break
@@ -257,13 +257,6 @@ func clipCells(s string, limit int, ellipsis string) string {
 	}
 	return s[:cut] + ellipsis
 }
-
-// cellWidth and runeCells are shared with box.go: both files independently
-// needed internal/widgets/frame.go's unexported cell-width logic (unreachable
-// from this package) for the same reason — truncating by rune count instead
-// of cells lets a CJK label overflow a line meant to stay a fixed size — so
-// rather than declare the same two functions twice in one package, bar.go
-// reuses box.go's copy. See box.go for the fuller rationale.
 
 // colourBar styles an already-rendered line, and only when there is a terminal
 // to style for.
