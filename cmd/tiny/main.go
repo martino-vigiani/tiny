@@ -156,18 +156,23 @@ func run(args []string) int {
 			fs.Usage()
 			return 2
 		}
-		data, readErr := readSpec(fs.Arg(0))
-		if readErr != nil {
-			reportError(readErr)
-			return 1
-		}
-		specBytes = data
-		if fs.Arg(0) == "-" {
-			wiz, err = spec.Parse(data)
+		if specOnStdin(fs.Arg(0)) {
+			specBytes, err = io.ReadAll(os.Stdin)
+			if err != nil {
+				reportError(fmt.Errorf("cannot read the spec from stdin: %w", err))
+				return 1
+			}
+			wiz, err = spec.Parse(specBytes)
 		} else {
+			// Checked without opening it: `tiny <(generate)` is a pipe, and a
+			// pipe can be read only once.
+			if _, statErr := os.Stat(fs.Arg(0)); statErr != nil {
+				reportError(fmt.Errorf("cannot read %s: %w", fs.Arg(0), statErr))
+				return 1
+			}
 			// From a file, so `include:` has a directory to be relative to.
-			// The bytes of every file read replace the one file's, or -meta
-			// would fingerprint a wizard whose fragments could change under it.
+			// The bytes are those of every file read, or -meta would
+			// fingerprint a wizard whose fragments could change under it.
 			wiz, specBytes, err = spec.ParseFileSource(fs.Arg(0))
 		}
 		if err != nil {
@@ -225,7 +230,7 @@ func run(args []string) int {
 		os.Exit(4)
 	}()
 
-	in, closeIn, haveInput := answerSource(*useTTY || fs.Arg(0) == "-")
+	in, closeIn, haveInput := answerSource(*useTTY || specOnStdin(fs.Arg(0)))
 	defer closeIn()
 
 	isTTY := term.IsTerminal(int(in.Fd()))
@@ -305,25 +310,9 @@ func reportError(err error) {
 	fmt.Fprintf(os.Stderr, "tiny: %s\n", sanitizeText(err.Error(), false, true))
 }
 
-// readSpec reads the wizard spec from path, or from stdin when path is "-".
-//
-// Reading from stdin is what makes tiny usable without touching the disk: a
-// caller — a script, or an agent that just composed a question — can pipe a
-// heredoc straight in instead of inventing a temp file for every interaction.
-func readSpec(path string) ([]byte, error) {
-	if path == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("cannot read the spec from stdin: %w", err)
-		}
-		return data, nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("cannot read %s: %w", path, err)
-	}
-	return data, nil
-}
+// specOnStdin reports whether the spec is read from stdin, which then cannot
+// carry the answers as well.
+func specOnStdin(path string) bool { return path == "-" || path == "/dev/stdin" }
 
 // answerSource returns the file the wizard reads answers from.
 //
@@ -334,8 +323,8 @@ func readSpec(path string) ([]byte, error) {
 // every step falls back to its default, which is exactly what -defaults does.
 // It also reports whether anything can actually be read: false means every step
 // will silently take its default, which the caller warns about.
-func answerSource(specOnStdin bool) (in *os.File, closeIn func(), haveInput bool) {
-	if !specOnStdin {
+func answerSource(stdinTaken bool) (in *os.File, closeIn func(), haveInput bool) {
+	if !stdinTaken {
 		return os.Stdin, func() {}, true
 	}
 	tty, err := os.Open("/dev/tty")
