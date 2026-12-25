@@ -151,9 +151,10 @@ func TestScriptSource(t *testing.T) {
 	}
 }
 
-// Restoration must survive being asked twice: Close runs on the widget's defer
-// and RestoreAll runs from the signal path, and both can happen.
-func TestCloseIsIdempotent(t *testing.T) {
+// Close runs on a widget's defer and RestoreAll from the signal path, whether or
+// not a session was ever opened. Closing an open one twice needs a terminal and
+// is not covered here.
+func TestClosingNothingIsSafe(t *testing.T) {
 	var s *keys.Session
 	if err := s.Close(); err != nil {
 		t.Errorf("Close on a nil session = %v, want nil", err)

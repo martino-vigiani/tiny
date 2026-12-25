@@ -240,3 +240,28 @@ func TestTruncationIsReported(t *testing.T) {
 		t.Errorf("the limit was exceeded: %d paths", len(paths))
 	}
 }
+
+// Options no condition tells apart must not multiply the walk: ten options on
+// each of eight steps is 10^8 runs, for the 2^8 shapes there really are.
+func TestOptionsWithTheSameOutcomeAreWalkedOnce(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("steps:\n")
+	for i := range 8 {
+		fmt.Fprintf(&b, "  - {type: select, key: k%d, title: K, options: [a, b, c, d, e, f, g, h, i, j]}\n", i)
+	}
+	for i := range 8 {
+		fmt.Fprintf(&b, "  - {type: input, key: d%d, title: D, when: \"k%d in b|c\"}\n", i, i)
+	}
+	w, err := Parse([]byte(b.String()))
+	if err != nil {
+		t.Fatalf("Parse error: %v", err)
+	}
+	for key, values := range branchKeys(w) {
+		if len(values) != 2 || values[0] != "a" || values[1] != "b" {
+			t.Fatalf("%s is walked over %v, want the first option of each outcome: [a b]", key, values)
+		}
+	}
+	if paths, truncated := Paths(w, 0); len(paths) != 256 || truncated {
+		t.Errorf("got %d paths (truncated %v), want 256", len(paths), truncated)
+	}
+}

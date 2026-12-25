@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/martino-vigiani/tiny/internal/theme"
 )
@@ -264,14 +263,6 @@ func TestBarCJKLabelIsTruncatedByCellsNotRunes(t *testing.T) {
 	// wasn't just dropped wholesale, unless there truly was no room.
 	if !strings.ContainsRune(line, '测') && cells(line) < 30-4 {
 		t.Errorf("label seems to have been dropped though there was room: %q", line)
-	}
-}
-
-func TestBarLabelIsTruncatedByRuneCountFallback(t *testing.T) {
-	// utf8 sanity check that our test label is valid and multi-byte, so the
-	// truncation test above is exercising the multi-byte path.
-	if utf8.RuneCountInString("测") != 1 {
-		t.Fatal("test setup: expected a single rune")
 	}
 }
 
