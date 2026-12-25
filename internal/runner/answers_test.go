@@ -3,6 +3,7 @@ package runner_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -543,5 +544,44 @@ empty:
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("answers = %#v, want %#v", got, want)
+	}
+}
+
+// Keeping the text must not change what a number means: `010` is eight to YAML,
+// and so to a step's default.
+func TestAnswersFileReadsLikeADefault(t *testing.T) {
+	widgets.RestoreTestRegistry()
+	for _, tc := range []struct{ step, answer, want string }{
+		{"type: number", "010", "8"},
+		{"type: number", "0x1F", "31"},
+		{"type: number", "1e2", "100"},
+		{"type: input", "010", "010"},
+		{"type: table, selectable: true, rows: [[a], [b]]", "2.0", "1"},
+		{"type: table, selectable: true, rows: [[1.1], ['1.10']]", "1.10", "1"},
+		{"type: multiselect, options: [a, b]", `["a", ""]`, "[a]"},
+		{"type: multiselect, options: [a, b]", `[a, null]`, "[a]"},
+		{"type: multiselect, options: [a, b]", `[" a", "b"]`, "[a b]"},
+		{"type: multiselect, options: [a, b]", `["a,b"]`, "[a b]"},
+		{"type: multiselect, options: [a, b, 'a,b']", `["a,b"]`, "[a,b]"},
+		{"type: keyvalue", `["A=x,B=2", "C=3"]`, "map[A:x,B=2 C:3]"},
+		{"type: keyvalue", `{~: y, b: 1}`, "error"},
+	} {
+		wiz := mustParse(t, "steps:\n  - {key: k, title: K, "+tc.step+"}\n")
+		path := filepath.Join(t.TempDir(), "answers.yaml")
+		if err := os.WriteFile(path, []byte("k: "+tc.answer+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := "error"
+		if p, err := runner.LoadPresets(path); err == nil {
+			answers, err := runner.New(strings.NewReader(""), io.Discard, 0, false).RunPresets(wiz, p)
+			if err != nil {
+				t.Errorf("%s with %s: %v", tc.step, tc.answer, err)
+				continue
+			}
+			got = fmt.Sprint(answers["k"])
+		}
+		if got != tc.want {
+			t.Errorf("%s with %s = %s, want %s", tc.step, tc.answer, got, tc.want)
+		}
 	}
 }

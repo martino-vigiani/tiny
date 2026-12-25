@@ -108,6 +108,11 @@ func presetValue(node *yaml.Node) (any, error) {
 		if err := node.Decode(&entries); err != nil {
 			return nil, err
 		}
+		for i := 0; i < len(node.Content); i += 2 {
+			if node.Content[i].ShortTag() == "!!null" {
+				return nil, fmt.Errorf("a mapping key cannot be null")
+			}
+		}
 		pairs := make(map[string]string, len(entries))
 		for key, entry := range entries {
 			text, err := presetScalar(&entry)
@@ -118,8 +123,41 @@ func presetValue(node *yaml.Node) (any, error) {
 		}
 		return pairs, nil
 	default:
-		return presetScalar(node)
+		text, err := presetScalar(node)
+		if err != nil {
+			return nil, err
+		}
+		var number any
+		if tag := node.ShortTag(); tag == "!!int" || tag == "!!float" {
+			if err := node.Decode(&number); err != nil {
+				return nil, err
+			}
+			if plain := plainNumber(number); plain != text {
+				return writtenNumber{text: text, plain: plain}, nil
+			}
+		}
+		return text, nil
 	}
+}
+
+// writtenNumber is a YAML number whose spelling is not how Go would print it.
+// `010` is the text "010" to an input step and eight to a number step, exactly
+// as it is in a step's default.
+type writtenNumber struct{ text, plain string }
+
+func plainNumber(v any) string {
+	if f, ok := v.(float64); ok {
+		return strconv.FormatFloat(f, 'g', -1, 64)
+	}
+	return fmt.Sprint(v)
+}
+
+// presetNumber is presetText for a step that wants the number itself.
+func presetNumber(value any) string {
+	if n, ok := value.(writtenNumber); ok {
+		return n.plain
+	}
+	return presetText(value)
 }
 
 func presetScalar(node *yaml.Node) (string, error) {
@@ -148,6 +186,8 @@ func presetText(value any) string {
 			pairs = append(pairs, k+"="+v[k])
 		}
 		return strings.Join(pairs, ",")
+	case writtenNumber:
+		return v.text
 	default:
 		text, _ := v.(string)
 		return text
@@ -275,12 +315,23 @@ func presetForStep(s spec.Step, value any) (any, error) {
 		return nil, fmt.Errorf("%q is not one of the options (%s)", raw, strings.Join(s.Options, ", "))
 
 	case spec.TypeMultiselect:
-		given, isList := value.([]string)
+		// An element of a list that names an option is that option, commas
+		// included. Anything else reads as typed text does.
+		texts, isList := value.([]string)
 		if !isList {
-			var err error
-			if given, err = spec.SplitMultiDefault(raw); err != nil {
+			texts = []string{raw}
+		}
+		var given []string
+		for _, text := range texts {
+			if isList && s.IndexOfOption(text) >= 0 {
+				given = append(given, text)
+				continue
+			}
+			parts, err := spec.SplitMultiDefault(text)
+			if err != nil {
 				return nil, err
 			}
+			given = append(given, parts...)
 		}
 		items := make([]string, len(given))
 		for i, item := range given {
@@ -311,7 +362,7 @@ func presetForStep(s spec.Step, value any) (any, error) {
 		return raw, nil
 
 	case spec.TypeNumber:
-		f, err := spec.ToFloat(raw)
+		f, err := spec.ToFloat(presetNumber(value))
 		if err != nil {
 			return nil, err
 		}
@@ -340,7 +391,11 @@ func presetForStep(s spec.Step, value any) (any, error) {
 		if pairs, isMap := value.(map[string]string); isMap {
 			return spec.ToStringMap(pairs)
 		}
-		pairs, err := splitPresetPairs(raw)
+		texts, isList := value.([]string)
+		if !isList {
+			texts = strings.Split(raw, ",")
+		}
+		pairs, err := splitPresetPairs(texts)
 		if err != nil {
 			return nil, err
 		}
@@ -350,7 +405,7 @@ func presetForStep(s spec.Step, value any) (any, error) {
 		if !s.Selectable {
 			return nil, fmt.Errorf("a table that is not selectable has no answer to preset")
 		}
-		idx, err := presetTableIndex(s, raw)
+		idx, err := presetTableIndex(s, value)
 		if err != nil {
 			return nil, err
 		}
@@ -364,13 +419,13 @@ func presetForStep(s spec.Step, value any) (any, error) {
 	}
 }
 
-// splitPresetPairs parses `k=v,k=v` into a map, the same way the keyvalue
+// splitPresetPairs parses `k=v` texts into a map, the same way the keyvalue
 // widget parses one typed line: the first "=" splits, and both sides are
-// trimmed. A comma is the separator, so a key or value containing one has to be
-// given in a preset file — as a mapping — rather than on the command line.
-func splitPresetPairs(raw string) (map[string]string, error) {
+// trimmed. On the command line a comma separates the pairs, so a key or value
+// containing one has to be given in a preset file.
+func splitPresetPairs(texts []string) (map[string]string, error) {
 	out := map[string]string{}
-	for _, part := range strings.Split(raw, ",") {
+	for _, part := range texts {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -392,8 +447,14 @@ func splitPresetPairs(raw string) (map[string]string, error) {
 // with a spec `default:`, where a bare integer is the 0-based index an author
 // writes: the two are different audiences, and matching what the prompt shows
 // is what keeps a preset checkable against a screenshot.
-func presetTableIndex(s spec.Step, raw string) (int, error) {
-	raw = strings.TrimSpace(raw)
+func presetTableIndex(s spec.Step, value any) (int, error) {
+	if n, ok := value.(writtenNumber); ok {
+		s.Default = n.text // a first column of versions, say 1.10
+		if idx, err := tableIndex(s); err == nil {
+			return idx, nil
+		}
+	}
+	raw := strings.TrimSpace(presetNumber(value))
 	if n, err := strconv.Atoi(raw); err == nil {
 		if n < 1 || n > len(s.Rows) {
 			return 0, fmt.Errorf("row %d is out of range, the table has rows 1-%d", n, len(s.Rows))

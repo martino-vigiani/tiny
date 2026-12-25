@@ -843,7 +843,8 @@ tiny -answers answers.json -set env=staging release.yaml   # the flag wins
 
 `-answers` reads JSON or YAML; scalars, lists and mappings are all accepted.
 A scalar is taken as it is written, so `1.10`, `007` and `2026-01-31` need no
-quotes. A key with no value is an empty answer.
+quotes; a `number` step still reads it as YAML does, exactly like a `default`. A key
+with no value is an empty answer.
 
 ---
 
