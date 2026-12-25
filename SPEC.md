@@ -177,7 +177,9 @@ Pick **zero or more** options.
 - **Default:** a **string with commas** (`"iOS, macOS"`) **or a list** (`[iOS, macOS]`).
   Each item must be one of the `options` (case-insensitive). The result is normalized to
   options order via `OrderByOptions`. No default ⇒ `[]`.
-- **Validation:** every default item must match an option (case-insensitive).
+- **Validation:** every default item must match an option (case-insensitive). `min_select`
+  and `max_select` apply to the default too: at the prompt Enter asks again, and with no more
+  input the step fails, as it does under `-defaults`.
 
 ```yaml
 - type: multiselect
@@ -374,17 +376,16 @@ Collect a set of `key=value` pairs.
 Multi-line text captured via an external editor.
 
 - **When to use:** long text — descriptions, changelogs, notes.
-- **Fields:** `editor` (optional command override, e.g. `"nano"` or `"code -w"`),
-  `default` (optional string, pre-filled into the editor buffer), `required` (optional).
-- **Input:** opens the editor (see resolution order below) with the default pre-filled;
-  the file content (trailing newlines trimmed) becomes the answer. If the editor cannot be
-  used (no command configured, or stdin is not a TTY), it falls back to
-  `Editor not available, type the content directly:` and reads a single line like `input`.
-- **Editor resolution order:** step `editor` field → `$VISUAL` → `$EDITOR` → fallback to
-  direct typing.
+- **Fields:** `default` (optional string, pre-filled into the editor buffer), `required`
+  (optional), and the validation fields of `input`. An `editor` field is accepted and ignored.
+- **Input:** opens the editor with the default pre-filled; the file content (trailing
+  newlines trimmed) becomes the answer. If the editor cannot be used (no command configured,
+  or stdin is not a TTY), the content is typed directly and ends with a line containing only `.`.
+- **Editor resolution order:** `$VISUAL` → `$EDITOR` → direct typing.
 - **Returns:** `string` (multi-line content, trailing `\r\n` trimmed).
 - **Default:** a string. No default and not required ⇒ `""`.
-- **Validation:** none.
+- **Validation:** `pattern`, `min_length`, `max_length` and `required`, on both ways of
+  entering text. Rejected text reopens in the editor.
 
 ```yaml
 - type: editor

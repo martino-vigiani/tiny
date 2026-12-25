@@ -34,11 +34,39 @@ func (editorWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, error)
 		editor = os.Getenv("EDITOR")
 	}
 	if env.IsTTY && editor != "" {
-		if v, err := runEditor(ctx, s, editor); err == nil {
-			return v, nil
+		if v, ok, err := editUntilValid(ctx, s, env, editor); ok || err != nil {
+			return v, err
 		}
 	}
 	return readMultiline(ctx, s, env)
+}
+
+// editUntilValid opens the editor until its text satisfies the step's own
+// rules, reopening it on the rejected text so nothing has to be typed twice.
+// It reports false when there is no editor to run or no one left to run it.
+func editUntilValid(ctx context.Context, s spec.Step, env *Env, editor string) (string, bool, error) {
+	for {
+		text, err := runEditor(ctx, s, editor)
+		if err != nil {
+			return "", false, nil
+		}
+		problem := ""
+		if text != "" {
+			problem = s.Rule().Check(text)
+		} else if s.Required {
+			problem = "This field is required."
+		}
+		if problem == "" {
+			return text, true, nil
+		}
+		// The next editor would cover the message at once, so wait for enter.
+		PrintError(env, problem)
+		PrintNote(env, "Press enter to edit it again.")
+		if _, eof, err := ReadInput(env); err != nil || eof {
+			return "", false, err
+		}
+		s.Default = text
+	}
 }
 
 // endOfText is the sentinel that closes multi-line entry: a line containing
@@ -105,28 +133,28 @@ func readMultiline(ctx context.Context, s spec.Step, env *Env) (any, error) {
 	return text, nil
 }
 
-func runEditor(ctx context.Context, s spec.Step, editor string) (any, error) {
+func runEditor(ctx context.Context, s spec.Step, editor string) (string, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return "", err
 	}
 	tmp, err := os.CreateTemp("", "tiny-editor-*")
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	path := tmp.Name()
 	defer os.Remove(path)
 	if def, ok := s.Default.(string); ok {
 		if _, err := tmp.WriteString(def); err != nil {
 			tmp.Close()
-			return nil, err
+			return "", err
 		}
 	}
 	if err := tmp.Close(); err != nil {
-		return nil, err
+		return "", err
 	}
 	fields := strings.Fields(editor)
 	if len(fields) == 0 {
-		return nil, fmt.Errorf("empty editor command")
+		return "", fmt.Errorf("empty editor command")
 	}
 	args := append(append([]string{}, fields[1:]...), path)
 	cmd := exec.CommandContext(ctx, fields[0], args...)
@@ -137,11 +165,11 @@ func runEditor(ctx context.Context, s spec.Step, editor string) (any, error) {
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		return nil, err
+		return "", err
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	return strings.TrimRight(string(content), "\r\n"), nil
 }

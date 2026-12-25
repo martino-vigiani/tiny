@@ -29,16 +29,16 @@ func (multiselectWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, e
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	PrintHeader(env, s.Prompt())
 	// The default is resolved once: it decides both what the list shows as
 	// preselected and what an empty answer returns.
-	marks, defErr := defaultMarks(s)
+	marks, err := defaultMarks(s)
+	if err != nil {
+		return nil, err
+	}
 	if env.rich() {
-		if defErr != nil {
-			return nil, defErr
-		}
 		return richMultiselect(ctx, s, env, marks)
 	}
+	PrintHeader(env, s.Prompt())
 	PrintStepListMarked(env, s, marks, s.Height)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -49,9 +49,13 @@ func (multiselectWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, e
 		if err != nil {
 			return nil, err
 		}
-		if eof || line == "" {
-			if defErr != nil {
-				return nil, defErr
+		if eof {
+			return multiselectDefault(s, marks)
+		}
+		if line == "" {
+			if problem := checkSelectionCount(s, marks); problem != "" {
+				PrintError(env, problem)
+				continue
 			}
 			return spec.OptionsFor(marks, s.Options), nil
 		}
@@ -100,30 +104,39 @@ func (multiselectWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, e
 	}
 }
 
+// multiselectDefault answers with the step's default once there is no more
+// input. The bounds hold here as they do under -defaults, which reports the
+// same error for the same step.
+func multiselectDefault(s spec.Step, marks []bool) (any, error) {
+	chosen := spec.OptionsFor(marks, s.Options)
+	if err := spec.SelectionError(s, len(chosen)); err != nil {
+		return nil, err
+	}
+	return chosen, nil
+}
+
 // richMultiselect runs the live picker with the default's marks preselected.
 // The answer is built exactly as the line-based path builds it, so both return
 // the options in spec order.
-func richMultiselect(ctx context.Context, s spec.Step, env *Env, marks []bool) (any, error) {
-	if marks == nil {
-		marks = make([]bool, len(s.Options))
-	}
-	p := newPicker(s, marks, true, matchSubstring, "space to toggle, enter to confirm")
-	chosen, err := runPicker(ctx, env, p)
-	if err != nil {
-		if err == errAbandoned {
-			return spec.OptionsFor(marks, s.Options), nil
-		}
-		return nil, err
-	}
+func richMultiselect(ctx context.Context, s spec.Step, env *Env, defaults []bool) (any, error) {
+	// The picker toggles its marks in place, and closing the input answers with
+	// the default, not with whatever was toggled so far.
 	picked := make([]bool, len(s.Options))
-	for _, i := range chosen {
-		picked[i] = true
-	}
-	if problem := checkSelectionCount(s, picked); problem != "" {
+	copy(picked, defaults)
+	for {
+		p := newPicker(s, picked, true, matchSubstring, "space to toggle, enter to confirm")
+		if _, err := runPicker(ctx, env, p); err != nil {
+			if err == errAbandoned {
+				return multiselectDefault(s, defaults)
+			}
+			return nil, err
+		}
+		problem := checkSelectionCount(s, picked)
+		if problem == "" {
+			return spec.OptionsFor(picked, s.Options), nil
+		}
 		PrintError(env, problem)
-		return richMultiselect(ctx, s, env, picked)
 	}
-	return spec.OptionsFor(picked, s.Options), nil
 }
 
 // checkSelectionCount reports why a selection is unacceptable, or "" when it

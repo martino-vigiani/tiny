@@ -2,6 +2,9 @@ package widgets
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -92,5 +95,32 @@ func TestEditorEmptyUsesDefault(t *testing.T) {
 	}
 	if got != "fallback" {
 		t.Errorf("Run = %q, want the default", got)
+	}
+}
+
+// The editor used to be a way around the step's own rules. The second run sees
+// the rejected text, so this also checks that it is handed back.
+func TestEditorTextIsValidated(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake editor is a shell script")
+	}
+	editor := filepath.Join(t.TempDir(), "editor.sh")
+	script := "#!/bin/sh\nif grep -q short \"$1\"; then echo 'long enough' > \"$1\"; else echo short > \"$1\"; fi\n"
+	if err := os.WriteFile(editor, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VISUAL", editor)
+	wiz, err := spec.Parse([]byte("steps:\n  - {type: editor, key: notes, title: Notes, min_length: 8}\n"))
+	if err != nil {
+		t.Fatalf("Parse error: %v", err)
+	}
+	env, buf := newEnv("\n")
+	env.IsTTY = true
+	got, err := editorWidget{}.Run(context.Background(), wiz.Steps[0], env)
+	if err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if got != "long enough" || !strings.Contains(buf.String(), "at least 8 characters") {
+		t.Errorf("Run = %q, UI = %q", got, buf.String())
 	}
 }

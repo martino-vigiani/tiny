@@ -275,3 +275,59 @@ func stripEscapes(s string) string {
 	}
 	return b.String()
 }
+
+// Enter on a filter that matches nothing is not an answer: it used to return
+// the default, or "" from a required step.
+func TestRichEnterWithNoMatchesKeepsAsking(t *testing.T) {
+	for _, typ := range []spec.StepType{spec.TypeSelect, spec.TypeSearch, spec.TypeAutocomplete} {
+		env, _ := richEnv(t, []keys.Key{
+			runeKey('q'), key(keys.Enter), key(keys.Backspace), key(keys.Down), key(keys.Enter),
+		}, 80, 24)
+		s := withOptions(step(typ), "Go", "Rust")
+		s.Required = true
+		got, err := widgets.RunStep(context.Background(), s, env)
+		if err != nil {
+			t.Fatalf("%s: RunStep error: %v", typ, err)
+		}
+		if got != "Rust" {
+			t.Errorf("%s: answer = %q, want the option chosen after the filter was fixed", typ, got)
+		}
+	}
+}
+
+func TestRichMultiselectDrawsItsTitleOnce(t *testing.T) {
+	env, out := richEnv(t, []keys.Key{key(keys.Enter)}, 80, 24)
+	if _, err := widgets.RunStep(context.Background(), withOptions(step(spec.TypeMultiselect), "a", "b"), env); err != nil {
+		t.Fatalf("RunStep error: %v", err)
+	}
+	if n := strings.Count(out.String(), "Pick"); n != 1 {
+		t.Errorf("the title was drawn %d times", n)
+	}
+}
+
+// Closing the input answers with the default, not with a half-made selection.
+func TestRichMultiselectAbandonedAnswersTheDefault(t *testing.T) {
+	env, _ := richEnv(t, []keys.Key{key(keys.Down), key(keys.Space), key(keys.CtrlD)}, 80, 24)
+	s := withOptions(step(spec.TypeMultiselect), "a", "b", "c")
+	s.Default = "a"
+	got, err := widgets.RunStep(context.Background(), s, env)
+	if err != nil {
+		t.Fatalf("RunStep error: %v", err)
+	}
+	if !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("answer = %v, want the default [a]", got)
+	}
+}
+
+func TestRichMultiselectAsksAgainBelowTheMinimum(t *testing.T) {
+	env, out := richEnv(t, []keys.Key{key(keys.Enter), key(keys.Space), key(keys.Enter)}, 80, 24)
+	s := withOptions(step(spec.TypeMultiselect), "a", "b")
+	s.MinSelect = 1
+	got, err := widgets.RunStep(context.Background(), s, env)
+	if err != nil {
+		t.Fatalf("RunStep error: %v", err)
+	}
+	if !reflect.DeepEqual(got, []string{"a"}) || !strings.Contains(out.String(), "Choose at least 1 option.") {
+		t.Errorf("answer = %v, UI = %q", got, out.String())
+	}
+}
