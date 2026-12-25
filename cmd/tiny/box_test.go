@@ -115,10 +115,15 @@ func TestBoxWrapsOnSpaces(t *testing.T) {
 	// Every content line must fit inside the box width, and no line may have
 	// been split mid-word (each wrapped line's trimmed content is made of
 	// whole words from the input).
+	var words []string
 	for _, l := range ls {
-		if strings.Contains(l, "onetwo") || strings.Contains(l, "twothree") {
-			t.Errorf("word appears joined/split incorrectly: %q", l)
+		if got := cellWidth(l); got != 20 {
+			t.Errorf("line %q is %d cells wide, want 20", l, got)
 		}
+		words = append(words, strings.Fields(strings.Trim(l, "│┌┐└┘─ "))...)
+	}
+	if got := strings.Join(words, " "); got != "one two three four five six seven eight nine ten" {
+		t.Errorf("the words came out as %q", got)
 	}
 	if len(ls) < 4 {
 		t.Errorf("expected wrapping to produce multiple content lines, got %d: %q", len(ls), ls)
@@ -289,12 +294,12 @@ func TestBoxNothingReachesStdout(t *testing.T) {
 
 // TestBoxTerminalStdinIsNeverRead is the regression test for the hang: typed
 // at a real keyboard, `tiny box "Title"` must not block waiting for an EOF a
-// human is never going to send. os.Stdin is deliberately left as whatever the
-// test binary's own stdin is (not replaced with a pipe) — if runBox tried to
-// read it while stdinIsTerminal reports true, this test would hang exactly
-// like the real bug did, rather than fail cleanly.
+// human is never going to send. There is something on stdin here, so that
+// reading it shows in the box: `go test` gives the test /dev/null, where a read
+// ends at once and would go unnoticed.
 func TestBoxTerminalStdinIsNeverRead(t *testing.T) {
 	forceStdinTerminal(t, true)
+	withStdin(t, "typed ahead\n")
 	ui, buf := testUI(t, "default")
 	if code := runBox([]string{"Title"}, ui); code != 0 {
 		t.Fatalf("runBox = %d, want 0; output: %s", code, buf.String())
@@ -302,6 +307,9 @@ func TestBoxTerminalStdinIsNeverRead(t *testing.T) {
 	ls := boxLines(buf.String())
 	if len(ls) < 2 {
 		t.Fatalf("expected an empty box (top + bottom border at least), got %q", buf.String())
+	}
+	if strings.Contains(buf.String(), "typed ahead") {
+		t.Errorf("stdin was read although it is a terminal: %q", buf.String())
 	}
 }
 
@@ -311,6 +319,7 @@ func TestBoxTerminalStdinIsNeverRead(t *testing.T) {
 // empty pipe.
 func TestBoxTerminalStdinNoTitleIsUsageError(t *testing.T) {
 	forceStdinTerminal(t, true)
+	withStdin(t, "typed ahead\n")
 	ui, buf := testUI(t, "default")
 	if code := runBox(nil, ui); code != 2 {
 		t.Errorf("runBox = %d, want 2; output: %s", code, buf.String())
