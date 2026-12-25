@@ -99,11 +99,7 @@ func PrintYAML(w io.Writer, answers map[string]any) error {
 // as their literal value. map[string]string values render one line per entry
 // as KEY_mapkey=value with the map keys sorted; nil values are omitted.
 func PrintEnv(w io.Writer, answers map[string]any) error {
-	keys := make([]string, 0, len(answers))
-	for k := range answers {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+	keys := sortedKeys(answers)
 	seen := make(map[string]string, len(keys))
 	for _, k := range keys {
 		name := envKey(k)
