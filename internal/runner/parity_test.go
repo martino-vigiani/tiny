@@ -154,3 +154,21 @@ func TestThemeParity(t *testing.T) {
 		}
 	}
 }
+
+// A default outside the step's own bounds is refused by both paths. The prompt
+// used to return it, so CI failed on a wizard that worked by hand.
+func TestSelectionBoundsParity(t *testing.T) {
+	widgets.RestoreTestRegistry()
+	for _, s := range []spec.Step{
+		{Type: spec.TypeMultiselect, Key: "m", Options: []string{"a", "b"}, MinSelect: 1},
+		{Type: spec.TypeMultiselect, Key: "m", Options: []string{"a", "b"}, MaxSelect: 1, Default: "a,b"},
+	} {
+		wiz := &spec.Wizard{Steps: []spec.Step{s}}
+		_, headless := runner.New(strings.NewReader(""), io.Discard, 0, false).RunDefaults(wiz)
+		_, prompt := runner.New(strings.NewReader(""), io.Discard, 0, false).Run(context.Background(), wiz)
+		_, enter := runner.New(strings.NewReader("\n"), io.Discard, 0, false).Run(context.Background(), wiz)
+		if headless == nil || prompt == nil || prompt.Error() != headless.Error() || enter == nil {
+			t.Errorf("headless: %v; prompt at end of input: %v; prompt after enter: %v", headless, prompt, enter)
+		}
+	}
+}

@@ -93,7 +93,7 @@ func runPicker(ctx context.Context, env *Env, p *picker) ([]int, error) {
 		key, err := source.Next()
 		if err != nil {
 			if keys.IsEOF(err) {
-				return p.commit(), nil
+				return nil, errAbandoned
 			}
 			return nil, err
 		}
@@ -111,6 +111,12 @@ func runPicker(ctx context.Context, env *Env, p *picker) ([]int, error) {
 			// depending on how it was drawn.
 			if len(p.shown) == 0 && p.custom && p.filter != "" {
 				return nil, errCustomAnswer
+			}
+			// A filter matching nothing leaves nothing to choose. Answering
+			// with the default, or with "" on a required step, would pass off
+			// a typo as a choice; the frame already says there are no matches.
+			if len(p.shown) == 0 && !p.multi && p.filter != "" {
+				continue
 			}
 			return p.commit(), nil
 		case keys.Up:

@@ -2,6 +2,7 @@
 package spec
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -217,6 +218,15 @@ func CheckSelectionCount(s Step, chosen int) string {
 	default:
 		return ""
 	}
+}
+
+// SelectionError is CheckSelectionCount for a path that cannot ask again.
+func SelectionError(s Step, chosen int) error {
+	problem := CheckSelectionCount(s, chosen)
+	if problem == "" {
+		return nil
+	}
+	return errors.New(strings.ToLower(problem[:1]) + strings.TrimSuffix(problem[1:], "."))
 }
 
 func pluralOptions(format string, n int) string {
