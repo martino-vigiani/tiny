@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Changed
+
+- **`-paths`** walks one value per outcome instead of every option. A spec with
+  eight selects of ten options took 46 seconds and now takes a fraction of one.
+- **Stricter numbers:** a spec with NaN or an infinity in a `number` step's
+  `default`, `min`, `max` or `increment` no longer loads. As a default they gave
+  invalid JSON; leave `max` out instead of writing `.inf`. A table's fractional
+  default row is refused instead of rounded down.
+- **A keyvalue given as a list in `-answers`** reads each element as one pair:
+  `["A=1,B=2"]` is no longer two.
+
+### Fixed
+
+- **`-answers` keeps values whole:** an option or a mapping value may contain a
+  comma, and `1.10`, `007` and unquoted dates keep their spelling. A
+  multiselect element that is not an option is still split at commas.
+- **`tiny <(generate-spec)`** works: the spec is read once. `/dev/stdin` behaves
+  like `-`.
+- **Labels in the numbered prompt:** `search`, `autocomplete` and a `select`
+  with `match:` filter and list options by label, as the live prompt does.
+- **The live prompt** no longer draws lines as wide as the terminal, which broke
+  the redraw with long descriptions or emoji.
+- **Emoji widths:** `box`, `bar` and `spin` count more emoji as two columns, so
+  the right border of a box stays aligned.
+- **Ctrl-C at a password** restores the terminal's echo.
+- **An empty value in a keyvalue default** answers `""` instead of `"<nil>"`.
+
 ## v0.4.0
 
 First public release: tagged binaries, Homebrew, and the README walkthrough.
