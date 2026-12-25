@@ -2,8 +2,12 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"os"
+	"strings"
 	"testing"
+
+	"github.com/martino-vigiani/tiny/internal/runner"
 )
 
 // The embedded copy and the file people read must be the same bytes, or the
@@ -26,7 +30,11 @@ func TestDemoRunsHeadless(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the embedded demo does not parse: %v", err)
 	}
-	if len(wiz.Steps) == 0 {
-		t.Fatal("the embedded demo has no steps")
+	answers, err := runner.New(strings.NewReader(""), io.Discard, 0, false).RunDefaults(wiz)
+	if err != nil {
+		t.Fatalf("the embedded demo does not run headless: %v", err)
+	}
+	if len(answers) == 0 {
+		t.Fatal("the embedded demo answers nothing")
 	}
 }
