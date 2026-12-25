@@ -12,6 +12,18 @@
   default row is refused instead of rounded down.
 - **A keyvalue given as a list in `-answers`** reads each element as one pair:
   `["A=1,B=2"]` is no longer two.
+- **A `file` step always answers with an absolute path**, links resolved. Before,
+  only a file picked from the listing did; `-defaults`, `-set`, `-answers` and a
+  default outside the listing gave the path as written. A `when:` that compares
+  the answer with a relative path no longer holds.
+- **`-format env` refuses entries that share a name:** a mapping with both `a-b`
+  and `a.b` printed the same variable twice and lost an answer. Any collision is
+  now reported before the first line is printed.
+- **A multiselect default outside `min_select`/`max_select`** is refused at the
+  prompt too, as `-defaults` already did.
+- **A live `select`, `search` or `autocomplete` keeps asking** when Enter is
+  pressed on a filter that matches nothing, unless `allow_custom` accepts the
+  text. It used to answer the default, or `""` even on a required step.
 
 ### Fixed
 
@@ -28,6 +40,23 @@
   the right border of a box stays aligned.
 - **Ctrl-C at a password** restores the terminal's echo.
 - **An empty value in a keyvalue default** answers `""` instead of `"<nil>"`.
+- **The live multiselect** draws its title once, and Ctrl-D answers the default
+  instead of a half-made selection.
+- **`editor`** enforces `required`, `pattern`, `min_length` and `max_length` on
+  text written in `$EDITOR`: it reports the problem and opens again.
+- **Table columns** line up when cells hold emoji or wide characters.
+- **A `file` default that is not in the listing** no longer fails a required step
+  once the input has ended, and a link leading out of `root` no longer loops.
+
+### Security
+
+- **`-format env` quotes values that contain `=`.** zsh expands a leading `=`,
+  so `eval` turned the answer `=ls` into `/bin/ls`. A program that parses the
+  lines without a shell now meets quotes around such values.
+- **Control characters are removed** from all spec text the UI draws: table
+  cells, hints, error messages and the symbols of an inline `theme:`, which keep
+  colors, tabs and line breaks. A spec could use them to drive the terminal.
+  Themes from `-theme` or `TINY_THEME` are unchanged.
 
 ## v0.4.0
 
