@@ -134,7 +134,7 @@ func (u *UI) Styled(open, text, close string) string {
 // This is the rule internal/widgets applies to spec-supplied text in
 // appendText, and it is duplicated here rather than shared because that
 // function is unexported in a package cmd does not import. Removing the
-// introducer byte — every C0 control and DEL, not only ESC — is what stops the
+// introducer — every C0 and C1 control and DEL, not only ESC — is what stops the
 // terminal from ever recognising a sequence: an OSC 52 in a label or a commit
 // message would otherwise write the user's clipboard.
 //
@@ -155,6 +155,9 @@ func sanitizeText(s string, keepTab, keepNewline bool) string {
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		switch {
+		case c == 0xc2 && i+1 < len(s) && s[i+1] >= 0x80 && s[i+1] <= 0x9f:
+			i++ // a C1 control, two bytes in UTF-8
+			continue
 		case c >= 0x20 && c != 0x7f:
 		case keepTab && c == '\t':
 		case keepNewline && c == '\n':

@@ -161,6 +161,8 @@ func cellWidth(s string) int {
 // clipped a column early on accented text without any way to see why.
 func runeCells(r rune) int {
 	switch {
+	case r < 0x20, r >= 0x7f && r <= 0x9f: // control characters, never drawn
+		return 0
 	case r >= 0x0300 && r <= 0x036f: // combining diacriticals
 		return 0
 	case r >= 0x200b && r <= 0x200f, r == 0xfeff: // zero-width and marks

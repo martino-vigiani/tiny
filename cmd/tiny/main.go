@@ -118,7 +118,7 @@ func run(args []string) int {
 		}
 		ui, uiErr := newUI(*themeRef, *noColor)
 		if uiErr != nil {
-			fmt.Fprintf(os.Stderr, "tiny: %v\n", uiErr)
+			reportError(uiErr)
 			return 1
 		}
 		return cmd(args, ui)
@@ -148,7 +148,7 @@ func run(args []string) int {
 		specBytes = []byte(strings.Join(fs.Args(), " "))
 		wiz, err = spec.ParseShort(fs.Args())
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "tiny: %v\n", err)
+			reportError(err)
 			return 2
 		}
 	default:
@@ -158,7 +158,7 @@ func run(args []string) int {
 		}
 		data, readErr := readSpec(fs.Arg(0))
 		if readErr != nil {
-			fmt.Fprintf(os.Stderr, "tiny: %v\n", readErr)
+			reportError(readErr)
 			return 1
 		}
 		specBytes = data
@@ -171,7 +171,7 @@ func run(args []string) int {
 			wiz, specBytes, err = spec.ParseFileSource(fs.Arg(0))
 		}
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "tiny: invalid wizard: %v\n", err)
+			reportError(fmt.Errorf("invalid wizard: %w", err))
 			return 1
 		}
 	}
@@ -184,7 +184,7 @@ func run(args []string) int {
 
 	resolved, err := resolveTheme(wiz.Theme, *themeRef, *noColor)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "tiny: %v\n", err)
+		reportError(err)
 		return 1
 	}
 
@@ -194,7 +194,7 @@ func run(args []string) int {
 	if *answersFile != "" {
 		loaded, loadErr := runner.LoadPresets(*answersFile)
 		if loadErr != nil {
-			fmt.Fprintf(os.Stderr, "tiny: %v\n", loadErr)
+			reportError(loadErr)
 			return 1
 		}
 		for k, v := range loaded {
@@ -203,7 +203,7 @@ func run(args []string) int {
 	}
 	fromFlags, setErr := runner.ParsePresets(sets)
 	if setErr != nil {
-		fmt.Fprintf(os.Stderr, "tiny: %v\n", setErr)
+		reportError(setErr)
 		return 2
 	}
 	for k, v := range fromFlags {
@@ -276,7 +276,7 @@ func run(args []string) int {
 			fmt.Fprintf(os.Stderr, "tiny: cancelled\n")
 			return 4
 		}
-		fmt.Fprintf(os.Stderr, "tiny: %v\n", err)
+		reportError(err)
 		return 1
 	}
 
@@ -293,10 +293,16 @@ func run(args []string) int {
 	}
 
 	if err := writeAnswers(*output, *format, *compact, answers); err != nil {
-		fmt.Fprintf(os.Stderr, "tiny: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	return 0
+}
+
+// reportError prints an error on stderr. Errors quote the spec back — an
+// option, a validation message — so they are stripped like the rest of its text.
+func reportError(err error) {
+	fmt.Fprintf(os.Stderr, "tiny: %s\n", sanitizeText(err.Error(), false, true))
 }
 
 // readSpec reads the wizard spec from path, or from stdin when path is "-".
@@ -397,7 +403,7 @@ func resolveTheme(inline *theme.Theme, ref string, noColor bool) (*theme.Resolve
 		if err != nil {
 			return nil, err
 		}
-		t = theme.Merge(t, expanded)
+		t = theme.Merge(t, expanded.WithoutControls())
 	}
 	for _, src := range []string{os.Getenv("TINY_THEME"), ref} {
 		if src == "" {

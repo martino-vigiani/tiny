@@ -1,6 +1,7 @@
 package theme_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -228,3 +229,22 @@ func TestExpandFlattensPresetChain(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+// Reflection walks the fields, so a symbol added later cannot be left out.
+func TestWithoutControlsCoversEverySymbol(t *testing.T) {
+	var th theme.Theme
+	dirty := "\n\x1b]0;x\a\u009b>"
+	symbols := reflect.ValueOf(&th.Symbols).Elem()
+	for i := range symbols.NumField() {
+		symbols.Field(i).Set(reflect.ValueOf(&dirty))
+	}
+	clean := reflect.ValueOf(th.WithoutControls().Symbols)
+	for i := range clean.NumField() {
+		if got := clean.Field(i).Elem().String(); got != "\n]0;x>" {
+			t.Errorf("%s = %q, want the controls gone and the newline kept", clean.Type().Field(i).Name, got)
+		}
+	}
+	if got := *th.Symbols.Prompt; got != dirty {
+		t.Errorf("the original theme was changed: %q", got)
+	}
+}

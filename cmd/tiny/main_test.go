@@ -244,3 +244,15 @@ var binaryName = func() string {
 	}
 	return "tiny"
 }()
+
+// The wizard's own theme comes from the spec; one the user names does not.
+func TestInlineThemeCannotDriveTheTerminal(t *testing.T) {
+	inline := &theme.Theme{Symbols: theme.Symbols{Prompt: ptr("\x1b]52;c;QUJD\a> ")}}
+	got, err := resolveTheme(inline, "", false)
+	if err != nil {
+		t.Fatalf("resolveTheme error: %v", err)
+	}
+	if got.Prompt != "]52;c;QUJD> " {
+		t.Errorf("prompt = %q, want its control characters removed", got.Prompt)
+	}
+}

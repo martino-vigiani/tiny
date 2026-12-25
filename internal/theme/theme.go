@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 )
@@ -382,6 +383,31 @@ func mergeStyles(base, over Styles) Styles {
 	pick(&base.Selected, over.Selected)
 	pick(&base.Filter, over.Filter)
 	return base
+}
+
+// WithoutControls returns the theme with control characters removed from its
+// symbols, newlines aside: the header uses those.
+//
+// It is for a theme that arrived inside a spec. Such a theme is as untrusted as
+// the spec's text, and a symbol is written to the terminal on every line.
+func (t Theme) WithoutControls() Theme {
+	s := &t.Symbols
+	for _, symbol := range []**string{
+		&s.HeaderPrefix, &s.HeaderSuffix, &s.Prompt, &s.Indent, &s.DefaultMarker,
+		&s.ItemMarker, &s.Bullet, &s.ErrorPrefix, &s.NotePrefix, &s.HintOpen,
+		&s.HintClose, &s.TableRule, &s.Cursor, &s.CursorBlank, &s.Checked,
+		&s.Unchecked, &s.Caret, &s.Ellipsis,
+	} {
+		if *symbol != nil {
+			*symbol = ptr(strings.Map(func(r rune) rune {
+				if r != '\n' && unicode.IsControl(r) {
+					return -1
+				}
+				return r
+			}, **symbol))
+		}
+	}
+	return t
 }
 
 func pick(dst **string, over *string) {

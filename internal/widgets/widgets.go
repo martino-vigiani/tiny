@@ -270,14 +270,31 @@ func unexpectedEOF(key string) error {
 // wizard, not from the spec.
 func (e *Env) appendText(text string) {
 	start := 0
-	for i := 0; i < len(text); i++ {
-		if c := text[i]; c >= 0x20 && c != 0x7f {
+	for i := 0; i < len(text); {
+		n := controlLen(text, i)
+		if n == 0 {
+			i++
 			continue
 		}
 		e.buf = append(e.buf, text[start:i]...)
-		start = i + 1
+		i += n
+		start = i
 	}
 	e.buf = append(e.buf, text[start:]...)
+}
+
+// controlLen returns how many bytes the control character at text[i] takes, or
+// 0 when there is none. Besides C0 and DEL it covers C1 (U+0080 to U+009F):
+// U+009B alone starts a control sequence in terminals that honour it.
+func controlLen(text string, i int) int {
+	switch c := text[i]; {
+	case c < 0x20, c == 0x7f:
+		return 1
+	case c == 0xc2 && i+1 < len(text) && text[i+1] >= 0x80 && text[i+1] <= 0x9f:
+		return 2
+	default:
+		return 0
+	}
 }
 
 // PrintHeader renders a step's section title through the theme.
@@ -479,10 +496,24 @@ func PrintNotef(env *Env, format string, a ...any) {
 }
 
 // Hint wraps text in the theme's hint delimiters and style, for the inline
-// "[default]" markers widgets append to their prompt.
+// "[default]" markers widgets append to their prompt. The text is stripped here
+// because PrintPrompt writes it as is: by then it carries the theme's escapes.
 func Hint(env *Env, text string) string {
 	t := env.look()
-	return t.HintOpen + text + t.HintClose
+	return t.HintOpen + stripControl(text) + t.HintClose
+}
+
+// stripControl is appendText for text that has to stay a string. It copies only
+// when there is something to remove.
+func stripControl(text string) string {
+	for i := 0; i < len(text); i++ {
+		if controlLen(text, i) > 0 {
+			var e Env
+			e.appendText(text)
+			return string(e.buf)
+		}
+	}
+	return text
 }
 
 // indexFold returns the position of the first option equal to value, ignoring
