@@ -84,50 +84,16 @@ func fuzzyScore(option, filter string) (score int, matched bool) {
 	if filter == "" {
 		return 0, true
 	}
-	_, _, raw, ok := fuzzyBest(option, filter)
+	raw, ok := fuzzyBest(option, filter)
 	if !ok {
 		return 0, false
 	}
 	return raw*fuzzyRawWeight - min(utf8.RuneCountInString(option), fuzzyLenCap), true
 }
 
-// fuzzyPositions appends the rune indices of the matched runes to dst and
-// returns it. The caller owns the slice so highlighting a redrawn list reuses
-// one buffer instead of allocating per option, the same discipline Env.buf
-// follows. A filter that does not match appends nothing.
-//
-// The indices are the ones the score was computed from, so the highlight and
-// the ranking always tell the user the same story about why an option is here.
-func fuzzyPositions(option, filter string, dst []int) []int {
-	if filter == "" {
-		return dst
-	}
-	start, at, _, ok := fuzzyBest(option, filter)
-	if !ok {
-		return dst
-	}
-	fi := 0
-	fr, fsz := utf8.DecodeRuneInString(filter)
-	for i := start; i < len(option); {
-		r, sz := utf8.DecodeRuneInString(option[i:])
-		if foldEqual(r, fr) {
-			dst = append(dst, at)
-			fi += fsz
-			if fi == len(filter) {
-				return dst
-			}
-			fr, fsz = utf8.DecodeRuneInString(filter[fi:])
-		}
-		at++
-		i += sz
-	}
-	return dst
-}
-
 // fuzzyBest finds the window the option is judged by: the highest-scoring of
 // the matches starting at each rune that could begin one. It returns that
-// window's byte offset, its rune index (what a highlight counts in) and its raw
-// score.
+// window's raw score.
 //
 // Scoring only the first match a left-to-right scan finds is cheaper but reads
 // wrong: in "source/src.go" the filter "src" would be pinned to the scattered
@@ -136,7 +102,7 @@ func fuzzyPositions(option, filter string, dst []int) []int {
 // len(filter)) on the worst input and far less on real ones, because a start
 // that cannot complete the filter ends the scan — every later start is strictly
 // more constrained, so none of them can complete it either.
-func fuzzyBest(option, filter string) (start, at, raw int, ok bool) {
+func fuzzyBest(option, filter string) (raw int, ok bool) {
 	fr, _ := utf8.DecodeRuneInString(filter)
 	best := fuzzyNoMatch
 	for i, lead := 0, 0; i < len(option); lead++ {
@@ -147,15 +113,15 @@ func fuzzyBest(option, filter string) (start, at, raw int, ok bool) {
 				break
 			}
 			if best == fuzzyNoMatch || s > best {
-				best, start, at = s, i, lead
+				best = s
 			}
 		}
 		i += sz
 	}
 	if best == fuzzyNoMatch {
-		return 0, 0, 0, false
+		return 0, false
 	}
-	return start, at, best, true
+	return best, true
 }
 
 // fuzzyNoMatch is the raw score meaning "the filter does not fit here". A real

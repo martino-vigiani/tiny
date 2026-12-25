@@ -251,6 +251,17 @@ func TestEveryTypeIsValidatable(t *testing.T) {
 	}
 }
 
+// `a:` with nothing after it used to answer "<nil>".
+func TestToStringMapReadsAnEmptyValueAsEmpty(t *testing.T) {
+	got, err := ToStringMap(map[string]any{"a": nil, "b": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["a"] != "" || got["b"] != "1" {
+		t.Errorf("ToStringMap() = %#v", got)
+	}
+}
+
 // NaN passes every range check, and JSON can write neither it nor an infinity:
 // a default of .nan used to come out of -defaults as invalid JSON.
 func TestNonFiniteNumbersAreRefused(t *testing.T) {

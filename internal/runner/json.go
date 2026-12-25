@@ -181,12 +181,7 @@ func sortedMapKeys(m map[string]string) []string {
 
 // PrintJSON serialises answers as indented JSON, keys sorted.
 func PrintJSON(w io.Writer, answers map[string]any) error {
-	keys := make([]string, 0, len(answers))
-	for k := range answers {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
+	keys := sortedKeys(answers)
 	b := make([]byte, 0, 256)
 	b = append(b, '{')
 	if len(keys) == 0 {
@@ -246,13 +241,8 @@ func appendJSONValue(b []byte, v any) []byte {
 		if len(t) == 0 {
 			return append(b, '{', '}')
 		}
-		mk := make([]string, 0, len(t))
-		for k := range t {
-			mk = append(mk, k)
-		}
-		sort.Strings(mk)
 		b = append(b, '{')
-		for i, k := range mk {
+		for i, k := range sortedMapKeys(t) {
 			if i > 0 {
 				b = append(b, ',')
 			}
