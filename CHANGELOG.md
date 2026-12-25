@@ -12,13 +12,15 @@
   default row is refused instead of rounded down.
 - **A keyvalue given as a list in `-answers`** reads each element as one pair:
   `["A=1,B=2"]` is no longer two.
-- **A `file` step answers with an absolute path** under `-defaults`, `-set` and
-  `-answers` too, as it already did at the prompt. A `when:` that compares it
-  with a relative path no longer holds; `-paths` shows the absolute one.
+- **A `file` step always answers with an absolute path**, links resolved. Before,
+  only a file picked from the listing did; `-defaults`, `-set`, `-answers` and a
+  default outside the listing gave the path as written. A `when:` that compares
+  the answer with a relative path no longer holds.
 - **A multiselect default outside `min_select`/`max_select`** is refused at the
   prompt too, as `-defaults` already did.
-- **The live prompt keeps asking** when Enter is pressed on a filter that matches
-  nothing. It used to answer the default, or `""` on a required step.
+- **A live `select`, `search` or `autocomplete` keeps asking** when Enter is
+  pressed on a filter that matches nothing, unless `allow_custom` accepts the
+  text. It used to answer the default, or `""` even on a required step.
 
 ### Fixed
 
@@ -37,7 +39,9 @@
 - **An empty value in a keyvalue default** answers `""` instead of `"<nil>"`.
 - **The live multiselect** draws its title once, and Ctrl-D answers the default
   instead of a half-made selection.
-- **`editor`** enforces `min_length`: it reports the problem and opens again.
+- **`editor`** enforces `required`, `pattern`, `min_length` and `max_length` on
+  text written in `$EDITOR`: it reports the problem and opens again.
+- **Table columns** line up when cells hold emoji or wide characters.
 - **A `file` default that is not in the listing** no longer fails a required step
   once the input has ended, and a link leading out of `root` no longer loops.
 
