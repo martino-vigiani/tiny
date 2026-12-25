@@ -158,7 +158,7 @@ func defaultForStep(s spec.Step) (any, error) {
 			}
 			return nil, nil
 		}
-		idx, err := tableIndex(s)
+		idx, err := spec.TableDefaultRow(s)
 		if err != nil {
 			return nil, err
 		}
@@ -174,37 +174,5 @@ func defaultForStep(s spec.Step) (any, error) {
 
 	default:
 		return nil, fmt.Errorf("unsupported step type %q", s.Type)
-	}
-}
-
-// tableIndex resolves a selectable-table default to a 0-based row index: an
-// integer is range-checked against the rows, a string is matched
-// case-insensitively against the first column.
-func tableIndex(s spec.Step) (int, error) {
-	switch d := s.Default.(type) {
-	case int:
-		if d >= 0 && d < len(s.Rows) {
-			return d, nil
-		}
-		return 0, fmt.Errorf("default row index %d out of range", d)
-	case int64:
-		if d >= 0 && int(d) < len(s.Rows) {
-			return int(d), nil
-		}
-		return 0, fmt.Errorf("default row index %d out of range", d)
-	case float64:
-		if d >= 0 && int(d) < len(s.Rows) {
-			return int(d), nil
-		}
-		return 0, fmt.Errorf("default row index %d out of range", int(d))
-	case string:
-		for i, row := range s.Rows {
-			if len(row) > 0 && strings.EqualFold(row[0], d) {
-				return i, nil
-			}
-		}
-		return 0, fmt.Errorf("default row %q not found", d)
-	default:
-		return 0, fmt.Errorf("default for selectable table must be a string or a row index")
 	}
 }

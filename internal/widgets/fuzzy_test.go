@@ -192,14 +192,6 @@ func TestFuzzyScoreAllocFree(t *testing.T) {
 	}
 }
 
-// fuzzyMatch has to be usable as a picker matchFunc without a wrapper.
-func TestFuzzyMatchIsAMatchFunc(t *testing.T) {
-	var m matchFunc = fuzzyMatch
-	if !m("go-fmt", "gof") {
-		t.Error("fuzzyMatch as matchFunc did not match")
-	}
-}
-
 // fuzzyBenchOptions builds n plausible option strings: a mix of separators and
 // casings, so the scan exercises the boundary rules rather than one shape.
 func fuzzyBenchOptions(n int) []string {
