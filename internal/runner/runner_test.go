@@ -317,13 +317,20 @@ func float64Ptr(v float64) *float64 {
 // A mapping's entries each get a line of their own, so they collide too.
 func TestPrintEnvRejectsCollidingMapEntries(t *testing.T) {
 	for _, answers := range []map[string]any{
-		{"l": map[string]string{"a-b": "1", "a.b": "2"}},
+		{"a": "1", "l": map[string]string{"a-b": "1", "a.b": "2"}},
 		{"l": map[string]string{"a": "1"}, "l_a": "2"},
 		{"l_a": map[string]string{"b": "1"}, "l": map[string]string{"a-b": "2"}},
 	} {
 		var buf bytes.Buffer
 		if err := runner.PrintEnv(&buf, answers); err == nil {
 			t.Errorf("PrintEnv(%v) = %q, want a collision error", answers, buf.String())
+		} else if buf.Len() > 0 {
+			t.Errorf("PrintEnv(%v) wrote %q before refusing", answers, buf.String())
 		}
+	}
+	// A step with nothing to print cannot collide: a table that only displays.
+	var buf bytes.Buffer
+	if err := runner.PrintEnv(&buf, map[string]any{"l": map[string]string{"a": "1"}, "l_a": nil}); err != nil || buf.String() != "l_a=1\n" {
+		t.Errorf("PrintEnv() = %q, %v", buf.String(), err)
 	}
 }

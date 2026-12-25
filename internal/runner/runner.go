@@ -105,24 +105,33 @@ func PrintEnv(w io.Writer, answers map[string]any) error {
 	}
 	sort.Strings(keys)
 	seen := make(map[string]string, len(keys))
-	for _, k := range keys {
-		name := envKey(k)
+	claim := func(name, from string) error {
 		if prev, dup := seen[name]; dup {
-			return fmt.Errorf("keys %q and %q both map to env name %q", prev, k, name)
+			return fmt.Errorf("keys %q and %q both map to env name %q", prev, from, name)
 		}
-		seen[name] = k
-		// A mapping prints a line per entry, so its entries can collide with
-		// each other or with another step.
-		if entries, ok := answers[k].(map[string]string); ok {
-			for _, mk := range sortedMapKeys(entries) {
-				entry, from := name+"_"+envKey(mk), k+"."+mk
-				if prev, dup := seen[entry]; dup {
-					return fmt.Errorf("keys %q and %q both map to env name %q", prev, from, entry)
+		seen[name] = from
+		return nil
+	}
+	// Every name is checked before the first line is written, so a refusal
+	// leaves nothing half-printed for a caller to eval. Only names that are
+	// printed count: nil has no line, and a mapping has one per entry.
+	for _, k := range keys {
+		switch v := answers[k].(type) {
+		case nil:
+		case map[string]string:
+			for _, entry := range sortedMapKeys(v) {
+				if err := claim(envKey(k)+"_"+envKey(entry), k+"."+entry); err != nil {
+					return err
 				}
-				seen[entry] = from
+			}
+		default:
+			if err := claim(envKey(k), k); err != nil {
+				return err
 			}
 		}
-		if err := writeEnvValue(w, name, answers[k]); err != nil {
+	}
+	for _, k := range keys {
+		if err := writeEnvValue(w, envKey(k), answers[k]); err != nil {
 			return err
 		}
 	}
