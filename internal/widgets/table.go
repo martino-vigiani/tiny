@@ -82,11 +82,11 @@ func renderTable(env *Env, s spec.Step) {
 	for j := 0; j < numCols; j++ {
 		w := 0
 		if j < len(s.Headers) {
-			w = cellWidth(s.Headers[j])
+			w = cellWidth(oneLine(s.Headers[j]))
 		}
 		for _, row := range s.Rows {
-			if j < len(row) && cellWidth(row[j]) > w {
-				w = cellWidth(row[j])
+			if j < len(row) {
+				w = max(w, cellWidth(oneLine(row[j])))
 			}
 		}
 		widths[j] = w + 2
@@ -119,8 +119,20 @@ func renderTable(env *Env, s spec.Step) {
 	env.emit()
 }
 
+// oneLine turns the tabs and line breaks of a cell into spaces. A cell is one
+// line, and dropping them with the other controls would join two words.
+func oneLine(cell string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\t' || r == '\n' || r == '\r' {
+			return ' '
+		}
+		return r
+	}, cell)
+}
+
 // appendPadded appends a cell, right-padded with spaces to width columns.
 func (e *Env) appendPadded(cell string, width int) {
+	cell = oneLine(cell)
 	e.appendText(cell)
 	for pad := width - cellWidth(cell); pad > 0; pad-- {
 		e.buf = append(e.buf, ' ')

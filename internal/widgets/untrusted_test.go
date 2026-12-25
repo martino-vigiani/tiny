@@ -60,3 +60,12 @@ func TestRemovalCannotBuildAControl(t *testing.T) {
 		}
 	}
 }
+
+func TestTableCellsAreOneLine(t *testing.T) {
+	var out bytes.Buffer
+	env := &Env{In: bufio.NewReader(strings.NewReader("")), Out: &out}
+	renderTable(env, spec.Step{Rows: [][]string{{"l1\nl2", "x"}, {"a\tb", "y"}}})
+	if want := "l1 l2  x  \na b    y  \n"; out.String() != want {
+		t.Errorf("table = %q, want %q", out.String(), want)
+	}
+}

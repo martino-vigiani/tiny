@@ -244,6 +244,15 @@ func TestWithoutControlsCoversEverySymbol(t *testing.T) {
 			t.Errorf("%s = %q, want the controls gone and the newline kept", clean.Type().Field(i).Name, got)
 		}
 	}
+	for in, want := range map[string]string{
+		"\x1b[38;2;255;225;0m▊\x1b[0m\t": "\x1b[38;2;255;225;0m▊\x1b[0m\t",
+		"\x1b[2J":                        "[2J", "\x1b[1;5": "[1;5", "\x1b[>4;2m": "[>4;2m", "\x1b[3\x1b1m": "[31m",
+	} {
+		th := theme.Theme{Symbols: theme.Symbols{Caret: &in}}
+		if got := *th.WithoutControls().Symbols.Caret; got != want {
+			t.Errorf("WithoutControls(%q) = %q, want %q", in, got, want)
+		}
+	}
 	if got := *th.Symbols.Prompt; got != dirty {
 		t.Errorf("the original theme was changed: %q", got)
 	}
