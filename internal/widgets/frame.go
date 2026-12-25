@@ -24,6 +24,7 @@ import (
 type frame struct {
 	rows   int // lines in the frame being built
 	drawn  int // lines the previous frame occupied
+	line   int // where the line being built starts in Env.buf
 	width  int
 	height int
 }
@@ -58,6 +59,7 @@ func (e *Env) appendFramed(fragment string) {
 		e.buf = append(e.buf, fragment[:i]...)
 		e.buf = append(e.buf, '\r', '\n')
 		fragment = fragment[i+1:]
+		e.frame.line = len(e.buf)
 	}
 	e.buf = append(e.buf, fragment...)
 }
@@ -73,6 +75,7 @@ func (e *Env) begin() {
 	e.buf = append(e.buf, theme.ColumnZero...)
 	e.buf = theme.AppendCursorUp(e.buf, e.frame.drawn-1)
 	e.frame.rows = 0
+	e.frame.line = len(e.buf)
 }
 
 // endLine closes a line of the frame. EraseEOL is what stops a line shorter
@@ -84,6 +87,7 @@ func (e *Env) endLine() {
 	// column 0, and the frame renders as a staircase.
 	e.buf = append(e.buf, '\r', '\n')
 	e.frame.rows++
+	e.frame.line = len(e.buf)
 }
 
 // end finishes the frame and writes it.
@@ -99,8 +103,14 @@ func (e *Env) end() {
 	e.emit()
 }
 
-// appendClipped appends s to the frame, clipped to the frame width with the
-// theme's ellipsis, and reports the cells it occupied.
+// room is how many columns are left on the line being built. The last column
+// stays empty: a terminal that has written there may wrap.
+func (e *Env) room() int {
+	return e.frame.width - 1 - theme.DrawnCells(e.buf[e.frame.line:])
+}
+
+// appendClipped appends s to the frame, clipped with the theme's ellipsis so
+// that it leaves reserve columns for what follows it on the line.
 //
 // Clipping is not cosmetic. A line wider than the terminal wraps onto a second
 // physical row, the frame's line count — which the whole redraw depends on —
@@ -108,25 +118,27 @@ func (e *Env) end() {
 //
 // Width is counted in terminal CELLS, not runes: a CJK ideograph occupies two,
 // so counting runes let an ordinary Japanese label wrap at about half the
-// terminal width and corrupt every redraw after it.
-func (e *Env) appendClipped(s string, used int) int {
-	limit := e.frame.width - 1 - used
+// terminal width and corrupt every redraw after it. What is already on the line
+// is measured rather than passed in, because a theme decides how wide the
+// markers and prefixes around the text are.
+func (e *Env) appendClipped(s string, reserve int) {
+	limit := e.room() - reserve
 	if limit <= 0 {
-		return 0
+		return
 	}
 	if cellWidth(s) <= limit {
 		e.appendText(s)
-		return cellWidth(s)
+		return
 	}
 	ellipsis := e.look().Ellipsis
 	keep := limit - cellWidth(ellipsis)
 	if keep < 1 {
-		keep = 1
+		ellipsis, keep = "", limit
 	}
 	cells := 0
 	cut := len(s)
 	for i, r := range s {
-		w := runeCells(r)
+		w := theme.RuneCells(r)
 		if cells+w > keep {
 			cut = i
 			break
@@ -135,56 +147,28 @@ func (e *Env) appendClipped(s string, used int) int {
 	}
 	e.appendText(s[:cut])
 	e.buf = append(e.buf, ellipsis...)
-	return cells + cellWidth(ellipsis)
+}
+
+// appendNoteClipped appends an explanation after gap, or nothing at all when
+// the line has no room left for any of its text.
+func (e *Env) appendNoteClipped(gap, note string) {
+	t := e.look()
+	if e.room() <= len(gap)+theme.DrawnCells(t.NoteOpen) {
+		return
+	}
+	e.buf = append(e.buf, gap...)
+	e.buf = append(e.buf, t.NoteOpen...)
+	e.appendClipped(note, 0)
+	e.buf = append(e.buf, t.NoteClose...)
 }
 
 // cellWidth is how many terminal columns a string occupies.
 func cellWidth(s string) int {
 	n := 0
 	for _, r := range s {
-		n += runeCells(r)
+		n += theme.RuneCells(r)
 	}
 	return n
-}
-
-// runeCells reports a rune's display width.
-//
-// This is the East Asian Wide and Fullwidth range, plus emoji, which terminals
-// draw two columns wide; combining marks draw none. It is not a complete
-// implementation of UAX #11 — that needs a generated table — but it covers the
-// scripts a person actually puts in an option label, which is what stops the
-// redraw from breaking.
-// The zero-width cases come before the `r < 0x1100` fast path on purpose. They
-// used to sit after it, which made the combining-diacritical branch dead code —
-// 0x0300 is below 0x1100, so a combining mark was counted as a full column and
-// a decomposed "é" measured two cells instead of one. Everything downstream
-// clipped a column early on accented text without any way to see why.
-func runeCells(r rune) int {
-	switch {
-	case r >= 0x0300 && r <= 0x036f: // combining diacriticals
-		return 0
-	case r >= 0x200b && r <= 0x200f, r == 0xfeff: // zero-width and marks
-		return 0
-	case r < 0x1100:
-		return 1
-	case r >= 0x1100 && r <= 0x115f, // Hangul Jamo
-		r >= 0x2e80 && r <= 0x303e, // CJK radicals, Kangxi, punctuation
-		r >= 0x3041 && r <= 0x33ff, // Hiragana, Katakana, compat
-		r >= 0x3400 && r <= 0x4dbf, // CJK extension A
-		r >= 0x4e00 && r <= 0x9fff, // CJK unified
-		r >= 0xa000 && r <= 0xa4cf, // Yi
-		r >= 0xac00 && r <= 0xd7a3, // Hangul syllables
-		r >= 0xf900 && r <= 0xfaff, // CJK compatibility ideographs
-		r >= 0xfe30 && r <= 0xfe6f, // CJK compatibility forms
-		r >= 0xff00 && r <= 0xff60, // fullwidth forms
-		r >= 0xffe0 && r <= 0xffe6,
-		r >= 0x1f300 && r <= 0x1f64f, // emoji
-		r >= 0x1f900 && r <= 0x1f9ff,
-		r >= 0x20000 && r <= 0x3fffd: // CJK extensions B onward
-		return 2
-	default:
-		return 1
-	}
 }
 
 // hideCursor and showCursor bracket a live prompt: the caret is drawn as a

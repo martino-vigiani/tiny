@@ -386,7 +386,7 @@ func TestBarIsThemedOnATerminalAndBareWithoutOne(t *testing.T) {
 	// Same line, measured with escapes discounted.
 	plain := strings.TrimRight(dark.String(), "\n")
 	styled := strings.TrimPrefix(strings.TrimPrefix(lit.String(), theme.ColumnZero), theme.EraseEOL)
-	if got, want := cellWidth(styled), cellWidth(plain); got != want {
+	if got, want := theme.DrawnCells(styled), theme.DrawnCells(plain); got != want {
 		t.Errorf("the styled line measures %d cells, the plain one %d", got, want)
 	}
 }

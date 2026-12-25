@@ -201,11 +201,11 @@ func animate(ui *UI, message string, done <-chan error) error {
 		// subsequent frame leaves the wrapped remainder of earlier frames on
 		// screen and the display fills with spinner debris. Clipping to the
 		// line's own budget is what keeps every frame to exactly one row.
-		// cellWidth/truncateCells (box.go, same package) measure in terminal
+		// theme.DrawnCells and truncateCells measure in terminal
 		// cells rather than bytes or runes for the same reason box's borders
 		// do: a CJK character is two columns wide, so counting runes would
 		// let a message wrap at roughly half the terminal's actual width.
-		avail := ui.Width() - 1 - cellWidth(prefix)
+		avail := ui.Width() - 1 - theme.DrawnCells(prefix)
 		if avail < 0 {
 			avail = 0
 		}

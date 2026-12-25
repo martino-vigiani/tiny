@@ -21,7 +21,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"unicode/utf8"
 
 	"golang.org/x/term"
 
@@ -166,66 +165,6 @@ func sanitizeText(s string, keepTab, keepNewline bool) string {
 	return b.String()
 }
 
-// cellWidth is how many terminal columns a string occupies, ignoring any ANSI
-// sequence in it — a theme's colour escapes are zero columns wide, and a box
-// measured without allowing for that comes out visibly crooked.
-func cellWidth(s string) int {
-	n := 0
-	for i := 0; i < len(s); {
-		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
-			j := i + 2
-			for j < len(s) && !(s[j] >= 0x40 && s[j] <= 0x7e) {
-				j++
-			}
-			if j < len(s) {
-				j++ // the final byte of the CSI sequence
-			}
-			i = j
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		n += runeCells(r)
-		i += size
-	}
-	return n
-}
-
-// runeCells reports a rune's display width: two columns for East Asian Wide
-// and Fullwidth ranges and emoji, none for combining and zero-width marks.
-//
-// It is not a complete UAX #11 implementation — that needs a generated table —
-// but it covers what people actually put in a label, which is what keeps a
-// redraw from breaking. The zero-width cases must stay ahead of the `r < 0x1100`
-// fast path: with the order reversed they are unreachable, and a decomposed
-// accent silently measures a column too wide.
-func runeCells(r rune) int {
-	switch {
-	case r >= 0x0300 && r <= 0x036f: // combining diacriticals
-		return 0
-	case r >= 0x200b && r <= 0x200f, r == 0xfeff: // zero-width and marks
-		return 0
-	case r < 0x1100:
-		return 1
-	case r >= 0x1100 && r <= 0x115f, // Hangul Jamo
-		r >= 0x2e80 && r <= 0x303e, // CJK radicals, Kangxi, punctuation
-		r >= 0x3041 && r <= 0x33ff, // Hiragana, Katakana, compat
-		r >= 0x3400 && r <= 0x4dbf, // CJK extension A
-		r >= 0x4e00 && r <= 0x9fff, // CJK unified
-		r >= 0xa000 && r <= 0xa4cf, // Yi
-		r >= 0xac00 && r <= 0xd7a3, // Hangul syllables
-		r >= 0xf900 && r <= 0xfaff, // CJK compatibility ideographs
-		r >= 0xfe30 && r <= 0xfe6f, // CJK compatibility forms
-		r >= 0xff00 && r <= 0xff60, // fullwidth forms
-		r >= 0xffe0 && r <= 0xffe6,
-		r >= 0x1f300 && r <= 0x1f64f, // emoji
-		r >= 0x1f900 && r <= 0x1f9ff,
-		r >= 0x20000 && r <= 0x3fffd: // CJK extensions B onward
-		return 2
-	default:
-		return 1
-	}
-}
-
 // truncateCells clips s to at most width cells, ending with ellipsis when
 // something was cut. A width too small even for the ellipsis yields as much of
 // it as fits, since returning nothing would hide that anything was there.
@@ -233,16 +172,16 @@ func truncateCells(s, ellipsis string, width int) string {
 	if width <= 0 {
 		return ""
 	}
-	if cellWidth(s) <= width {
+	if theme.DrawnCells(s) <= width {
 		return s
 	}
-	keep := width - cellWidth(ellipsis)
+	keep := width - theme.DrawnCells(ellipsis)
 	if keep < 0 {
 		keep = 0
 	}
 	cells, cut := 0, len(s)
 	for i, r := range s {
-		w := runeCells(r)
+		w := theme.RuneCells(r)
 		if cells+w > keep {
 			cut = i
 			break
@@ -255,7 +194,7 @@ func truncateCells(s, ellipsis string, width int) string {
 // padCells right-pads s with spaces to exactly width cells, so a column of
 // them lines up whatever scripts the text is written in.
 func padCells(s string, width int) string {
-	if pad := width - cellWidth(s); pad > 0 {
+	if pad := width - theme.DrawnCells(s); pad > 0 {
 		return s + strings.Repeat(" ", pad)
 	}
 	return s

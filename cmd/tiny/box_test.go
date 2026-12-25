@@ -79,9 +79,9 @@ func TestBoxEveryLineSameWidth(t *testing.T) {
 	if len(ls) < 3 {
 		t.Fatalf("got %d lines, want a bordered box: %q", len(ls), buf.String())
 	}
-	want := cellWidth(ls[0])
+	want := theme.DrawnCells(ls[0])
 	for i, l := range ls {
-		if got := cellWidth(l); got != want {
+		if got := theme.DrawnCells(l); got != want {
 			t.Errorf("line %d (%q) = %d cells, want %d (line 0's width)", i, l, got, want)
 		}
 	}
@@ -97,9 +97,9 @@ func TestBoxCJKSquareEdges(t *testing.T) {
 	if len(ls) < 3 {
 		t.Fatalf("got %d lines: %q", len(ls), buf.String())
 	}
-	want := cellWidth(ls[0])
+	want := theme.DrawnCells(ls[0])
 	for i, l := range ls {
-		if got := cellWidth(l); got != want {
+		if got := theme.DrawnCells(l); got != want {
 			t.Errorf("line %d (%q) = %d cells, want %d", i, l, got, want)
 		}
 	}
@@ -133,9 +133,9 @@ func TestBoxHardBreaksLongWord(t *testing.T) {
 		t.Fatalf("runBox = %d, want 0; output: %s", code, buf.String())
 	}
 	ls := boxLines(buf.String())
-	want := cellWidth(ls[0])
+	want := theme.DrawnCells(ls[0])
 	for i, l := range ls {
-		if got := cellWidth(l); got != want {
+		if got := theme.DrawnCells(l); got != want {
 			t.Errorf("line %d = %d cells, want %d (hard break must not overflow the box)", i, got, want)
 		}
 	}
@@ -159,7 +159,7 @@ func TestBoxTitleTruncatedWithEllipsis(t *testing.T) {
 	if !strings.Contains(top, ui.Theme.Ellipsis) {
 		t.Errorf("top border %q does not contain the theme ellipsis %q", top, ui.Theme.Ellipsis)
 	}
-	if got := cellWidth(top); got != 24 {
+	if got := theme.DrawnCells(top); got != 24 {
 		t.Errorf("top border width = %d, want 24 (the requested --width)", got)
 	}
 }
@@ -235,9 +235,9 @@ func TestBoxNeutralisesANSIEscape(t *testing.T) {
 		t.Errorf("output contains a raw ESC byte, escape sequence was not neutralised:\n%q", out)
 	}
 	ls := boxLines(out)
-	want := cellWidth(ls[0])
+	want := theme.DrawnCells(ls[0])
 	for i, l := range ls {
-		if got := cellWidth(l); got != want {
+		if got := theme.DrawnCells(l); got != want {
 			t.Errorf("line %d = %d cells, want %d; the stripped escape shifted the border", i, got, want)
 		}
 	}
@@ -317,7 +317,7 @@ func TestBoxTerminalStdinNoTitleIsUsageError(t *testing.T) {
 	}
 }
 
-// TestBoxCombiningMarkMeasuresLikePrecomposed guards the runeCells ordering:
+// TestBoxCombiningMarkMeasuresLikePrecomposed guards the theme.RuneCells ordering:
 // the zero-width branch for combining diacriticals (U+0300-U+036F) must be
 // checked before the `r < 0x1100` fast path, or a decomposed "e" + U+0301
 // counts as two cells instead of one and a box containing it comes out one
@@ -328,7 +328,7 @@ func TestBoxCombiningMarkMeasuresLikePrecomposed(t *testing.T) {
 	if precomposed == decomposed {
 		t.Fatal("test fixture is broken: the two strings must differ")
 	}
-	if got, want := cellWidth(decomposed), cellWidth(precomposed); got != want {
-		t.Errorf("cellWidth(decomposed) = %d, want %d (same as the precomposed form)", got, want)
+	if got, want := theme.DrawnCells(decomposed), theme.DrawnCells(precomposed); got != want {
+		t.Errorf("theme.DrawnCells(decomposed) = %d, want %d (same as the precomposed form)", got, want)
 	}
 }
