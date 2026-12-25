@@ -70,7 +70,7 @@ func (fileWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, error) {
 		if choice == "" {
 			// Nothing chosen: fall back the way every other widget does.
 			if def, ok := s.Default.(string); ok && def != "" {
-				return def, nil
+				return spec.FileAnswer(def)
 			}
 			if s.Required {
 				return nil, unexpectedEOF(s.Key)

@@ -112,12 +112,12 @@ func TestFileHidesDotFilesUnlessAsked(t *testing.T) {
 func TestFileEOFUsesDefault(t *testing.T) {
 	root := fileTree(t)
 	env, _ := fileEnv("")
-	s := spec.Step{Type: spec.TypeFile, Key: "f", Title: "File", Root: root, Default: "/etc/hosts"}
+	s := spec.Step{Type: spec.TypeFile, Key: "f", Title: "File", Root: root, Default: filepath.Join(root, "absent.txt")}
 	got, err := fileWidget{}.Run(context.Background(), s, env)
 	if err != nil {
 		t.Fatalf("Run error: %v", err)
 	}
-	if got != "/etc/hosts" {
+	if got != filepath.Join(root, "absent.txt") {
 		t.Errorf("answer = %v, want the default", got)
 	}
 }

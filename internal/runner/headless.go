@@ -72,8 +72,8 @@ func defaultForStep(s spec.Step) (any, error) {
 		// A file step has nothing to browse without a person, so headless it is
 		// exactly its default — the same value the interactive path returns
 		// when the listing is abandoned.
-		if def, ok := s.Default.(string); ok {
-			return def, nil
+		if def, ok := s.Default.(string); ok && def != "" {
+			return spec.FileAnswer(def)
 		}
 		if s.Required {
 			return nil, fmt.Errorf("required step has no default")

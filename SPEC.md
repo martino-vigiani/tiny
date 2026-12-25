@@ -474,7 +474,7 @@ Pick a path from a directory listing.
 
 | | |
 |---|---|
-| **Answer** | string — an **absolute** path, so the caller need not know tiny's working directory |
+| **Answer** | string — an **absolute** path with symlinks resolved, so the caller need not know tiny's working directory; a `default` or a preset is made absolute too |
 | **Default** | a path; the listing opens in the directory holding it, and it is marked in that listing so pressing enter accepts it |
 | **Unanswered** | the `default` if there is one, otherwise `""` (or an error when `required`) |
 

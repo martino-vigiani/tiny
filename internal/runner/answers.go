@@ -292,6 +292,9 @@ func presetForStep(s spec.Step, raw string) (any, error) {
 		if problem := s.Rule().Check(raw); problem != "" {
 			return nil, fmt.Errorf("%q is rejected by the step's own validation: %s", raw, problem)
 		}
+		if s.Type == spec.TypeFile {
+			return spec.FileAnswer(raw)
+		}
 		return raw, nil
 
 	case spec.TypeNumber:

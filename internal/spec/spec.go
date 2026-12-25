@@ -3,6 +3,7 @@ package spec
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -235,6 +236,22 @@ func AllStepTypes() []StepType {
 		TypeSearch, TypeNumber, TypeDate, TypeKeyValue, TypeEditor,
 		TypeAutocomplete, TypeTable, TypeFile,
 	}
+}
+
+// FileAnswer is what a file step answers with for a path: absolute, with
+// symlinks resolved, however the path was given. "" stays "".
+func FileAnswer(path string) (string, error) {
+	if path == "" {
+		return "", nil
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		return real, nil
+	}
+	return abs, nil
 }
 
 // Match modes for the filtering steps.
