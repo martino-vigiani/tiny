@@ -826,8 +826,9 @@ tiny -answers answers.json -set env=staging release.yaml   # the flag wins
 
 - A preset is **the text a person would have typed at that prompt** — so a
   `multiselect` takes `iOS,macOS`, a `keyvalue` takes `A=1,B=2`, and a
-  `confirm` takes `yes`/`no`. One consequence: a value containing a comma
-  cannot be expressed this way; use a YAML spec default instead.
+  `confirm` takes `yes`/`no`. With `-set`, commas always separate; for an
+  option or a value that contains one, use a list or a mapping in `-answers`,
+  whose elements are kept whole.
 - **A selectable table takes the row number shown on screen (1-based)**, because
   a preset mirrors what you would type. A spec `default:` integer stays 0-based:
   that is the author's index, not the reader's.
@@ -841,6 +842,8 @@ tiny -answers answers.json -set env=staging release.yaml   # the flag wins
   keys — no run could ever consume it, so it is a typo.
 
 `-answers` reads JSON or YAML; scalars, lists and mappings are all accepted.
+A scalar is taken as it is written, so `1.10`, `007` and `2026-01-31` need no
+quotes. A key with no value is an empty answer.
 
 ---
 

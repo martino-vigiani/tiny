@@ -553,7 +553,7 @@ func ToStringMap(def any) (map[string]string, error) {
 			if isComposite(val) {
 				return nil, fmt.Errorf("keyvalue default value for %q must be a scalar", k)
 			}
-			out[k] = fmt.Sprintf("%v", val)
+			out[k] = scalarText(val)
 		}
 	case map[string]string:
 		for k, val := range v {
@@ -568,7 +568,7 @@ func ToStringMap(def any) (map[string]string, error) {
 			if isComposite(val) {
 				return nil, fmt.Errorf("keyvalue default value for %q must be a scalar", ks)
 			}
-			out[ks] = fmt.Sprintf("%v", val)
+			out[ks] = scalarText(val)
 		}
 	case nil:
 		// empty map
@@ -576,6 +576,15 @@ func ToStringMap(def any) (map[string]string, error) {
 		return nil, fmt.Errorf("default for keyvalue must be a mapping")
 	}
 	return out, nil
+}
+
+// scalarText renders a decoded YAML scalar. A key with nothing after the colon
+// decodes to nil, which fmt would print as "<nil>".
+func scalarText(v any) string {
+	if v == nil {
+		return ""
+	}
+	return fmt.Sprintf("%v", v)
 }
 
 func isComposite(v any) bool {

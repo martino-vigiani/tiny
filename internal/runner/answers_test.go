@@ -116,7 +116,7 @@ func TestParsePresetsRejectsPairWithoutEquals(t *testing.T) {
 }
 
 // A preset file is YAML, and every JSON document is YAML: the same file has to
-// load either way, and both have to reach the same text form as -set.
+// load either way, and to mean the same thing.
 func TestLoadPresets(t *testing.T) {
 	dir := t.TempDir()
 	jsonPath := filepath.Join(dir, "answers.json")
@@ -139,8 +139,8 @@ func TestLoadPresets(t *testing.T) {
 		"name":  "myapp",
 		"conf":  "true",
 		"num":   "7",
-		"multi": "a,c",
-		"kv":    "A=1,B=2",
+		"multi": []string{"a", "c"},
+		"kv":    map[string]string{"A": "1", "B": "2"},
 	}
 	for _, path := range []string{jsonPath, yamlPath} {
 		got, err := runner.LoadPresets(path)
@@ -501,5 +501,47 @@ func TestPresetInteractiveParity(t *testing.T) {
 	}
 	if !reflect.DeepEqual(preset, interactive) {
 		t.Errorf("preset and interactive diverged:\n preset:      %#v\n interactive: %#v", preset, interactive)
+	}
+}
+
+// Values from a file used to be flattened into one comma-separated line and
+// split again: {"a": "x,b=2"} answered with two entries, and an option with a
+// comma in it could not be chosen. Numbers were parsed and printed back.
+func TestAnswersFileKeepsValuesWhole(t *testing.T) {
+	widgets.RestoreTestRegistry()
+	wiz := mustParse(t, `
+steps:
+  - {type: keyvalue, key: labels, title: L}
+  - {type: multiselect, key: pick, title: P, options: ["a, b", c]}
+  - {type: input, key: version, title: V}
+  - {type: input, key: zip, title: Z}
+  - {type: date, key: day, title: D}
+  - {type: input, key: empty, title: E, default: x}
+`)
+	path := filepath.Join(t.TempDir(), "answers.yaml")
+	if err := os.WriteFile(path, []byte(`
+labels: {a: "x,b=2", port: 0080}
+pick: ["a, b"]
+version: 1.10
+zip: 00184
+day: 2026-01-31
+empty:
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := runner.LoadPresets(path)
+	if err != nil {
+		t.Fatalf("LoadPresets error: %v", err)
+	}
+	got, err := runner.New(strings.NewReader(""), io.Discard, 0, false).RunPresets(wiz, p)
+	if err != nil {
+		t.Fatalf("RunPresets error: %v", err)
+	}
+	want := map[string]any{
+		"labels": map[string]string{"a": "x,b=2", "port": "0080"}, "pick": []string{"a, b"},
+		"version": "1.10", "zip": "00184", "day": "2026-01-31", "empty": "",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("answers = %#v, want %#v", got, want)
 	}
 }

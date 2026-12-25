@@ -29,9 +29,11 @@ import (
 	"github.com/martino-vigiani/tiny/internal/widgets"
 )
 
-// Preset holds answers supplied by the caller, keyed by step key, as the raw
-// text a user would have typed at that step's prompt.
-type Preset map[string]string
+// Preset holds answers supplied by the caller, keyed by step key. A value is the
+// text a user would have typed at that step's prompt or, from a file, a []string
+// or a map[string]string: joining those into one line would split any element
+// that has a comma of its own.
+type Preset map[string]any
 
 // ParsePresets parses `key=value` pairs, as collected by a repeatable -set
 // flag. The value may itself contain "=", so only the first one splits.
@@ -60,87 +62,96 @@ func ParsePresets(pairs []string) (Preset, error) {
 // YAML, so a caller generating answers with a JSON encoder needs nothing else.
 // (encoding/json is deliberately not linked into this binary.)
 //
-// Values may be any scalar, a list (a multiselect) or a mapping (a keyvalue);
-// each is rendered into the same text form ParsePresets produces. Keeping one
-// representation is the point: a value from a file and the same value from -set
-// then go through one code path, so they cannot be coerced differently.
+// A scalar is taken as it is written, so `version: 1.10` is "1.10" and not the
+// number 1.1. A list answers a multiselect and a mapping a keyvalue.
 func LoadPresets(path string) (Preset, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read %s: %w", path, err)
 	}
-	var raw map[string]any
+	var raw map[string]yaml.Node
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parsing %s: %w", path, err)
 	}
 	p := make(Preset, len(raw))
-	for key, value := range raw {
-		text, err := presetText(value)
+	for key, node := range raw {
+		value, err := presetValue(&node)
 		if err != nil {
 			return nil, fmt.Errorf("%s: key %q: %w", path, key, err)
 		}
-		p[key] = text
+		p[key] = value
 	}
 	return p, nil
 }
 
-// presetText renders a loaded value as the text a user would have typed.
-func presetText(v any) (string, error) {
-	switch t := v.(type) {
-	case nil:
-		return "", nil
-	case string:
-		return t, nil
-	case bool:
-		return strconv.FormatBool(t), nil
-	case int:
-		return strconv.Itoa(t), nil
-	case int64:
-		return strconv.FormatInt(t, 10), nil
-	case uint64:
-		return strconv.FormatUint(t, 10), nil
-	case float64:
-		return strconv.FormatFloat(t, 'g', -1, 64), nil
-	case []any:
-		parts := make([]string, 0, len(t))
-		for _, item := range t {
-			text, err := presetScalarText(item)
+// presetValue reads one answer: a scalar, or a flat list or mapping of them.
+// Nesting is rejected: no step type has an answer shaped like that, so a nested
+// value is a mistake, and rendering it would only hide the mistake until it
+// surfaced as a baffling coercion error.
+func presetValue(node *yaml.Node) (any, error) {
+	if node.Kind == yaml.AliasNode {
+		node = node.Alias
+	}
+	switch node.Kind {
+	case yaml.SequenceNode:
+		items := make([]string, 0, len(node.Content))
+		for _, item := range node.Content {
+			text, err := presetScalar(item)
 			if err != nil {
-				return "", err
+				return nil, err
 			}
-			parts = append(parts, text)
+			items = append(items, text)
 		}
-		return strings.Join(parts, ","), nil
-	case map[string]any:
-		keys := make([]string, 0, len(t))
-		for k := range t {
-			keys = append(keys, k)
+		return items, nil
+	case yaml.MappingNode:
+		var entries map[string]yaml.Node
+		if err := node.Decode(&entries); err != nil {
+			return nil, err
 		}
-		sort.Strings(keys)
-		parts := make([]string, 0, len(keys))
-		for _, k := range keys {
-			text, err := presetScalarText(t[k])
+		pairs := make(map[string]string, len(entries))
+		for key, entry := range entries {
+			text, err := presetScalar(&entry)
 			if err != nil {
-				return "", err
+				return nil, err
 			}
-			parts = append(parts, k+"="+text)
+			pairs[key] = text
 		}
-		return strings.Join(parts, ","), nil
+		return pairs, nil
 	default:
-		return "", fmt.Errorf("unsupported value of type %T", v)
+		return presetScalar(node)
 	}
 }
 
-// presetScalarText renders one element of a list or mapping. Nesting is
-// rejected: no step type has an answer shaped like that, so a nested value is a
-// mistake, and rendering it would only hide the mistake until it surfaced as a
-// baffling coercion error.
-func presetScalarText(v any) (string, error) {
-	switch v.(type) {
-	case []any, map[string]any, map[any]any:
-		return "", fmt.Errorf("nested lists and mappings are not valid answers")
+func presetScalar(node *yaml.Node) (string, error) {
+	if node.Kind == yaml.AliasNode {
+		node = node.Alias
 	}
-	return presetText(v)
+	switch {
+	case node.Kind != yaml.ScalarNode:
+		return "", fmt.Errorf("nested lists and mappings are not valid answers")
+	case node.ShortTag() == "!!null":
+		return "", nil
+	default:
+		return node.Value, nil
+	}
+}
+
+// presetText is the one-line form of a preset, for a step whose answer is not a
+// list or a mapping.
+func presetText(value any) string {
+	switch v := value.(type) {
+	case []string:
+		return strings.Join(v, ",")
+	case map[string]string:
+		pairs := make([]string, 0, len(v))
+		for _, k := range sortedMapKeys(v) {
+			pairs = append(pairs, k+"="+v[k])
+		}
+		return strings.Join(pairs, ",")
+	default:
+		text, _ := v.(string)
+		return text
+	}
 }
 
 // RunPresets runs the wizard headless, answering each step from the preset when
@@ -247,7 +258,8 @@ func quoteList(keys []string) string {
 // is accepted exactly when the equivalent default would be. A value the step
 // cannot accept is an error, never a silently coerced answer: the caller asked
 // for a specific answer and has to be told it was not usable.
-func presetForStep(s spec.Step, raw string) (any, error) {
+func presetForStep(s spec.Step, value any) (any, error) {
+	raw := presetText(value)
 	switch s.Type {
 	case spec.TypeSelect, spec.TypeSearch, spec.TypeAutocomplete:
 		// By value or by label, because the same word is accepted at the
@@ -263,11 +275,15 @@ func presetForStep(s spec.Step, raw string) (any, error) {
 		return nil, fmt.Errorf("%q is not one of the options (%s)", raw, strings.Join(s.Options, ", "))
 
 	case spec.TypeMultiselect:
-		items, err := spec.SplitMultiDefault(raw)
-		if err != nil {
-			return nil, err
+		given, isList := value.([]string)
+		if !isList {
+			var err error
+			if given, err = spec.SplitMultiDefault(raw); err != nil {
+				return nil, err
+			}
 		}
-		for i, item := range items {
+		items := make([]string, len(given))
+		for i, item := range given {
 			j := s.IndexOfOption(item)
 			if j < 0 {
 				return nil, fmt.Errorf("%q is not one of the options (%s)", item, strings.Join(s.Options, ", "))
@@ -321,6 +337,9 @@ func presetForStep(s spec.Step, raw string) (any, error) {
 		return raw, nil
 
 	case spec.TypeKeyValue:
+		if pairs, isMap := value.(map[string]string); isMap {
+			return spec.ToStringMap(pairs)
+		}
 		pairs, err := splitPresetPairs(raw)
 		if err != nil {
 			return nil, err
