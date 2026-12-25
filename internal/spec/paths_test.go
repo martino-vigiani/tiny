@@ -240,3 +240,16 @@ func TestTruncationIsReported(t *testing.T) {
 		t.Errorf("the limit was exceeded: %d paths", len(paths))
 	}
 }
+
+// A condition sees the absolute path a file step answers with, so a printed
+// path has to carry one too, or no answer could reach it.
+func TestPathsOfAFileStepAreReachable(t *testing.T) {
+	paths := pathsOf(t, `
+steps:
+  - {type: file, key: f, title: F, default: a.yaml}
+  - {type: confirm, key: c, title: C, when: 'f == b.yaml'}
+`)
+	if got := shapes(paths); len(got) != 1 || got[0] != "f" {
+		t.Errorf("paths = %v, want only [f]: no absolute path equals b.yaml", got)
+	}
+}

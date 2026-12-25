@@ -29,7 +29,7 @@ func parityWizard() *spec.Wizard {
 		{Type: spec.TypeEditor, Key: "editor", Default: "body"},
 		{Type: spec.TypeTable, Key: "table", Selectable: true, Rows: [][]string{{"x"}, {"y"}}, Default: "x"},
 		{Type: spec.TypeFile, Key: "file", Default: "parity_test.go"},
-		{Type: spec.TypeFile, Key: "file_not_listed", Default: "./absent.txt"},
+		{Type: spec.TypeFile, Key: "file_not_listed", Default: "./absent.txt", Required: true},
 	}}
 }
 

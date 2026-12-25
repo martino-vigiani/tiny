@@ -503,3 +503,16 @@ func TestPresetInteractiveParity(t *testing.T) {
 		t.Errorf("preset and interactive diverged:\n preset:      %#v\n interactive: %#v", preset, interactive)
 	}
 }
+
+func TestFilePresetIsAbsolute(t *testing.T) {
+	widgets.RestoreTestRegistry()
+	wiz := mustParse(t, "steps:\n  - {type: file, key: f, title: F}\n")
+	got, err := runner.New(strings.NewReader(""), io.Discard, 0, false).RunPresets(wiz, runner.Preset{"f": "absent.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := filepath.Abs("absent.txt")
+	if got["f"] != want {
+		t.Errorf("answer = %v, want %v", got["f"], want)
+	}
+}
