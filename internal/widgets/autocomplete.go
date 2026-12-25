@@ -21,7 +21,6 @@ func (autocompleteWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, 
 	if env.rich() {
 		return richFilter(ctx, s, env, matchPrefix)
 	}
-	match := matcherFor(s.Match, matchPrefix)
 	PrintHeader(env, s.Prompt())
 	if s.Placeholder != "" {
 		PrintNotef(env, "Hint: %s", s.Placeholder)
@@ -50,7 +49,8 @@ func (autocompleteWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, 
 			}
 			continue
 		}
-		matches := filterMatching(s.Options, text, match, s.Match == spec.MatchFuzzy)
+		found := narrow(s, text, matchPrefix)
+		matches := found.Options
 		switch {
 		case len(matches) == 1:
 			return matches[0], nil
@@ -61,7 +61,7 @@ func (autocompleteWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, 
 			PrintError(env, "No matches, try again.")
 			continue
 		}
-		PrintListHeight(env, matches, -1, s.Height)
+		PrintStepList(env, found, -1, s.Height)
 		for {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -86,10 +86,8 @@ func (autocompleteWidget) Run(ctx context.Context, s spec.Step, env *Env) (any, 
 			if n, err := strconv.Atoi(line); err == nil && n >= 1 && n <= len(matches) {
 				return matches[n-1], nil
 			}
-			for _, m := range matches {
-				if strings.EqualFold(m, line) {
-					return m, nil
-				}
+			if i := found.IndexOfOption(line); i >= 0 {
+				return matches[i], nil
 			}
 			PrintErrorf(env, "Invalid choice, pick a number between 1 and %d.", len(matches))
 		}
