@@ -3,6 +3,7 @@ package spec
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -323,6 +324,10 @@ func (s Step) validate() error {
 			}
 		}
 	case TypeNumber:
+		// Checked before any comparison: NaN passes every range check.
+		if (s.Min != nil && !isFinite(*s.Min)) || (s.Max != nil && !isFinite(*s.Max)) || !isFinite(s.Increment) {
+			return fmt.Errorf("step %q: min, max and increment must be finite; leave a bound out for no limit", s.Key)
+		}
 		if s.Min != nil && s.Max != nil && *s.Min > *s.Max {
 			return fmt.Errorf("step %q: min (%v) cannot be greater than max (%v)", s.Key, *s.Min, *s.Max)
 		}
@@ -395,7 +400,7 @@ func (s Step) validate() error {
 			if !s.Selectable {
 				return fmt.Errorf("step %q: default only valid when selectable", s.Key)
 			}
-			if err := validateTableDefault(s); err != nil {
+			if _, err := TableDefaultRow(s); err != nil {
 				return fmt.Errorf("step %q: %v", s.Key, err)
 			}
 		}
@@ -455,34 +460,28 @@ func validateNoDuplicateOptions(s Step) error {
 	return nil
 }
 
-// validateTableDefault checks that a selectable-table default is either a row
-// index inside the table or a string matching the first column.
-func validateTableDefault(s Step) error {
+// TableDefaultRow resolves a selectable table's default to a 0-based row index:
+// a number is that index, a string is matched against the first column, ignoring
+// case. Loading, -defaults and the prompt all use it, so they agree on the row.
+func TableDefaultRow(s Step) (int, error) {
 	switch d := s.Default.(type) {
-	case int:
-		if d >= 0 && d < len(s.Rows) {
-			return nil
-		}
-		return fmt.Errorf("default row index %d out of range", d)
-	case int64:
-		if d >= 0 && int(d) < len(s.Rows) {
-			return nil
-		}
-		return fmt.Errorf("default row index %d out of range", d)
-	case float64:
-		if d >= 0 && int(d) < len(s.Rows) {
-			return nil
-		}
-		return fmt.Errorf("default row index %d out of range", int(d))
 	case string:
-		for _, row := range s.Rows {
+		for i, row := range s.Rows {
 			if len(row) > 0 && strings.EqualFold(row[0], d) {
-				return nil
+				return i, nil
 			}
 		}
-		return fmt.Errorf("default row %q not found", d)
+		return 0, fmt.Errorf("default row %q not found", d)
+	case int, int64, uint64, float64:
+		// Compared as a float: converting an out-of-range one to int first is
+		// architecture-dependent, and amd64 turned 1e300 into a negative index.
+		f, err := ToFloat(d)
+		if err != nil || f != math.Trunc(f) || f < 0 || f >= float64(len(s.Rows)) {
+			return 0, fmt.Errorf("default row index %v out of range", d)
+		}
+		return int(f), nil
 	default:
-		return fmt.Errorf("default for selectable table must be a string or a row index")
+		return 0, fmt.Errorf("default for selectable table must be a string or a row index")
 	}
 }
 
@@ -537,28 +536,35 @@ func ParseConfirmDefault(def any) (bool, error) {
 	}
 }
 
-// ToFloat converts a YAML numeric scalar (int/float or numeric string) to
-// float64.
+// ToFloat converts a YAML numeric scalar (int/float or numeric string) to a
+// finite float64. NaN and the infinities are refused because an answer has to
+// survive JSON, which has no way to write them.
 func ToFloat(def any) (float64, error) {
+	var f float64
 	switch v := def.(type) {
 	case float64:
-		return v, nil
+		f = v
 	case int:
-		return float64(v), nil
+		f = float64(v)
 	case int64:
-		return float64(v), nil
+		f = float64(v)
 	case uint64:
-		return float64(v), nil
+		f = float64(v)
 	case string:
-		f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
-		if err != nil {
+		var err error
+		if f, err = strconv.ParseFloat(strings.TrimSpace(v), 64); err != nil {
 			return 0, fmt.Errorf("default %q is not a number", v)
 		}
-		return f, nil
 	default:
 		return 0, fmt.Errorf("default for number must be a number, got %T", def)
 	}
+	if !isFinite(f) {
+		return 0, fmt.Errorf("%v is not a finite number", def)
+	}
+	return f, nil
 }
+
+func isFinite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) }
 
 // ToStringMap converts a YAML mapping default into a map[string]string.
 // Scalar values are rendered with %v; nested maps/slices are rejected.

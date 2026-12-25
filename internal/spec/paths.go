@@ -25,12 +25,17 @@ package spec
 //   - anything else: its default, plus every literal a condition compares it
 //     against, since those are the only values that can change an outcome.
 //
+// Of those values only one per outcome is walked: two answers that every
+// condition judges the same way lead to the same questions, so trying both
+// repeats the whole rest of the walk to print nothing new.
+//
 // This is a bounded exploration, not a proof. It cannot invent the one input
 // string that satisfies a `==` nothing in the spec mentions. What it does
 // guarantee is that every path it prints is reachable by the answers printed
 // with it.
 
 import (
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -74,11 +79,13 @@ func Paths(w *Wizard, limit int) ([]Path, bool) {
 func branchKeys(w *Wizard) map[string][]any {
 	// Which keys are read, and with what literals.
 	literals := map[string][]string{}
+	readers := map[string][]*Condition{}
 	for _, s := range w.Steps {
 		c := s.Condition()
 		if c == nil {
 			continue
 		}
+		readers[c.Key] = append(readers[c.Key], c)
 		if _, ok := literals[c.Key]; !ok {
 			literals[c.Key] = nil
 		}
@@ -95,9 +102,36 @@ func branchKeys(w *Wizard) map[string][]any {
 		if !read {
 			continue
 		}
-		out[s.Key] = candidates(s, lits)
+		out[s.Key] = onePerOutcome(s.Key, candidates(s, lits), readers[s.Key])
 	}
 	return out
+}
+
+// onePerOutcome keeps the first value of each group the conditions cannot tell
+// apart. A condition reads exactly one key, so the values of a key are
+// interchangeable when every condition reading it gives the same verdict.
+//
+// Without this the walk visits the product of the option counts: eight selects
+// of ten options, one condition each, is 10^8 runs for 256 paths.
+func onePerOutcome(key string, values []any, conditions []*Condition) []any {
+	seen := make(map[string]bool, len(values))
+	answer := make(map[string]any, 1)
+	verdicts := make([]byte, len(conditions))
+	kept := values[:0]
+	for _, v := range values {
+		answer[key] = v
+		for i, c := range conditions {
+			verdicts[i] = '0'
+			if c.Eval(answer) {
+				verdicts[i] = '1'
+			}
+		}
+		if !seen[string(verdicts)] {
+			seen[string(verdicts)] = true
+			kept = append(kept, v)
+		}
+	}
+	return kept
 }
 
 // candidates is the domain explored for one step.
@@ -150,10 +184,11 @@ func candidates(s Step, literals []string) []any {
 		// A free-text step can hold anything, so the only values that can
 		// change an outcome are its default and whatever the conditions
 		// compare it against. A file step answers with an absolute path, so
-		// a relative one would print a path no answer can take.
+		// a relative one would print a path no answer can take. Links are not
+		// followed: this runs on specs people were sent, and touches no file.
 		answer := func(text string) string {
 			if s.Type == TypeFile {
-				if abs, err := FileAnswer(text); err == nil {
+				if abs, err := filepath.Abs(text); err == nil && text != "" {
 					return abs
 				}
 			}
