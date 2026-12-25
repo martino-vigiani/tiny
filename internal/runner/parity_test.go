@@ -28,7 +28,22 @@ func parityWizard() *spec.Wizard {
 		{Type: spec.TypeKeyValue, Key: "keyvalue", Default: map[string]any{"A": "1"}},
 		{Type: spec.TypeEditor, Key: "editor", Default: "body"},
 		{Type: spec.TypeTable, Key: "table", Selectable: true, Rows: [][]string{{"x"}, {"y"}}, Default: "x"},
+		{Type: spec.TypeFile, Key: "file", Default: "parity_test.go"},
+		{Type: spec.TypeFile, Key: "file_not_listed", Default: "./absent.txt", Required: true},
 	}}
+}
+
+// A step type missing from parityWizard is a type nothing checks headless.
+func TestParityCoversEveryType(t *testing.T) {
+	covered := map[spec.StepType]bool{}
+	for _, s := range parityWizard().Steps {
+		covered[s.Type] = true
+	}
+	for _, typ := range spec.AllStepTypes() {
+		if !covered[typ] {
+			t.Errorf("parityWizard has no %s step", typ)
+		}
+	}
 }
 
 // TestDefaultsInteractiveParity is the central product invariant: the headless

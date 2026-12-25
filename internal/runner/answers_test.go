@@ -505,6 +505,19 @@ func TestPresetInteractiveParity(t *testing.T) {
 	}
 }
 
+func TestFilePresetIsAbsolute(t *testing.T) {
+	widgets.RestoreTestRegistry()
+	wiz := mustParse(t, "steps:\n  - {type: file, key: f, title: F}\n")
+	got, err := runner.New(strings.NewReader(""), io.Discard, 0, false).RunPresets(wiz, runner.Preset{"f": "absent.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := filepath.Abs("absent.txt")
+	if got["f"] != want {
+		t.Errorf("answer = %v, want %v", got["f"], want)
+	}
+}
+
 // Values from a file used to be flattened into one comma-separated line and
 // split again: {"a": "x,b=2"} answered with two entries, and an option with a
 // comma in it could not be chosen. Numbers were parsed and printed back.

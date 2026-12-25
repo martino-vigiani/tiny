@@ -241,6 +241,19 @@ func TestTruncationIsReported(t *testing.T) {
 	}
 }
 
+// A condition sees the absolute path a file step answers with, so a printed
+// path has to carry one too, or no answer could reach it.
+func TestPathsOfAFileStepAreReachable(t *testing.T) {
+	paths := pathsOf(t, `
+steps:
+  - {type: file, key: f, title: F, default: a.yaml}
+  - {type: confirm, key: c, title: C, when: 'f == b.yaml'}
+`)
+	if got := shapes(paths); len(got) != 1 || got[0] != "f" {
+		t.Errorf("paths = %v, want only [f]: no absolute path equals b.yaml", got)
+	}
+}
+
 // Options no condition tells apart must not multiply the walk: ten options on
 // each of eight steps is 10^8 runs, for the 2^8 shapes there really are.
 func TestOptionsWithTheSameOutcomeAreWalkedOnce(t *testing.T) {

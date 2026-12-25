@@ -35,6 +35,7 @@ package spec
 // with it.
 
 import (
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -182,13 +183,23 @@ func candidates(s Step, literals []string) []any {
 	default:
 		// A free-text step can hold anything, so the only values that can
 		// change an outcome are its default and whatever the conditions
-		// compare it against.
+		// compare it against. A file step answers with an absolute path, so
+		// a relative one would print a path no answer can take. Links are not
+		// followed: this runs on specs people were sent, and touches no file.
+		answer := func(text string) string {
+			if s.Type == TypeFile {
+				if abs, err := filepath.Abs(text); err == nil && text != "" {
+					return abs
+				}
+			}
+			return text
+		}
 		out := []any{}
 		if d, ok := s.Default.(string); ok {
-			out = append(out, d)
+			out = append(out, answer(d))
 		}
 		for _, l := range literals {
-			out = appendUnique(out, l)
+			out = appendUnique(out, answer(l))
 		}
 		if len(out) == 0 {
 			out = append(out, "")

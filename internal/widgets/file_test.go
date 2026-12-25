@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/martino-vigiani/tiny/internal/spec"
 )
@@ -112,12 +113,12 @@ func TestFileHidesDotFilesUnlessAsked(t *testing.T) {
 func TestFileEOFUsesDefault(t *testing.T) {
 	root := fileTree(t)
 	env, _ := fileEnv("")
-	s := spec.Step{Type: spec.TypeFile, Key: "f", Title: "File", Root: root, Default: "/etc/hosts"}
+	s := spec.Step{Type: spec.TypeFile, Key: "f", Title: "File", Root: root, Default: filepath.Join(root, "absent.txt")}
 	got, err := fileWidget{}.Run(context.Background(), s, env)
 	if err != nil {
 		t.Fatalf("Run error: %v", err)
 	}
-	if got != "/etc/hosts" {
+	if got != filepath.Join(root, "absent.txt") {
 		t.Errorf("answer = %v, want the default", got)
 	}
 }
@@ -166,5 +167,27 @@ func TestFileCannotEscapeItsRoot(t *testing.T) {
 	if strings.Count(out.String(), "../") != 1 {
 		t.Errorf("expected exactly one listing to offer ../ (the one below the root):\n%s",
 			out.String())
+	}
+}
+
+// A default that is a link leading out of the root used to be suggested,
+// refused and suggested again, forever, once the input had ended.
+func TestFileDefaultLinkOutOfRootEnds(t *testing.T) {
+	root, outside := fileTree(t), fileTree(t)
+	link := filepath.Join(root, "link.txt")
+	target := filepath.Join(outside, "alpha.txt")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	env, _ := fileEnv("")
+	s := spec.Step{Type: spec.TypeFile, Key: "f", Title: "File", Root: root, Default: link}
+	got, err := fileWidget{}.Run(ctx, s, env)
+	if err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if got != target {
+		t.Errorf("answer = %v, want %v, as -defaults gives", got, target)
 	}
 }
