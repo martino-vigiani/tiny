@@ -156,18 +156,23 @@ func run(args []string) int {
 			fs.Usage()
 			return 2
 		}
-		data, readErr := readSpec(fs.Arg(0))
-		if readErr != nil {
-			fmt.Fprintf(os.Stderr, "tiny: %v\n", readErr)
-			return 1
-		}
-		specBytes = data
 		if fs.Arg(0) == "-" {
-			wiz, err = spec.Parse(data)
+			specBytes, err = io.ReadAll(os.Stdin)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "tiny: cannot read the spec from stdin: %v\n", err)
+				return 1
+			}
+			wiz, err = spec.Parse(specBytes)
 		} else {
+			// Checked without opening it: `tiny <(generate)` is a pipe, and a
+			// pipe can be read only once.
+			if _, statErr := os.Stat(fs.Arg(0)); statErr != nil {
+				fmt.Fprintf(os.Stderr, "tiny: cannot read %s: %v\n", fs.Arg(0), statErr)
+				return 1
+			}
 			// From a file, so `include:` has a directory to be relative to.
-			// The bytes of every file read replace the one file's, or -meta
-			// would fingerprint a wizard whose fragments could change under it.
+			// The bytes are those of every file read, or -meta would
+			// fingerprint a wizard whose fragments could change under it.
 			wiz, specBytes, err = spec.ParseFileSource(fs.Arg(0))
 		}
 		if err != nil {
@@ -297,26 +302,6 @@ func run(args []string) int {
 		return 1
 	}
 	return 0
-}
-
-// readSpec reads the wizard spec from path, or from stdin when path is "-".
-//
-// Reading from stdin is what makes tiny usable without touching the disk: a
-// caller — a script, or an agent that just composed a question — can pipe a
-// heredoc straight in instead of inventing a temp file for every interaction.
-func readSpec(path string) ([]byte, error) {
-	if path == "-" {
-		data, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("cannot read the spec from stdin: %w", err)
-		}
-		return data, nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("cannot read %s: %w", path, err)
-	}
-	return data, nil
 }
 
 // answerSource returns the file the wizard reads answers from.
