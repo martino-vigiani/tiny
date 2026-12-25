@@ -41,7 +41,6 @@ func (e *Env) termSize() (int, int) {
 	return w, h
 }
 
-// begin winds the cursor back to the start of the previous frame.
 // appendFramed appends a themed fragment, turning each newline into a carriage
 // return plus newline.
 //
@@ -68,6 +67,7 @@ func (e *Env) reset() {
 	e.frame.drawn = 0
 }
 
+// begin winds the cursor back to the start of the previous frame.
 func (e *Env) begin() {
 	e.frame.width, e.frame.height = e.termSize()
 	e.buf = append(e.buf, theme.ColumnZero...)

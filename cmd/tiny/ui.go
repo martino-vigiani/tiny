@@ -121,13 +121,6 @@ func (u *UI) Write(s string) {
 	_, _ = io.WriteString(u.Err, s)
 }
 
-// Styled wraps text in a theme pair, which is empty when the element has no
-// style or colour is off — so this is also how a command stays honest under
-// -no-color without checking for it.
-func (u *UI) Styled(open, text, close string) string {
-	return open + text + close
-}
-
 // sanitizeText strips the control bytes that would let supplied text drive the
 // terminal instead of merely appearing on it.
 //

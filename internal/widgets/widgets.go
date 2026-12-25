@@ -343,27 +343,6 @@ func PrintStepListMarked(env *Env, s spec.Step, marked []bool, height int) {
 		func(i int) bool { return i < len(marked) && marked[i] })
 }
 
-// PrintListMarked renders a numbered option list where every item whose entry
-// in marked is true carries the theme's default marker. It is what multiselect
-// uses to show which options are preselected.
-func PrintListMarked(env *Env, items []string, marked []bool) {
-	PrintListMarkedHeight(env, items, marked, 0)
-}
-
-// PrintListMarkedHeight is PrintListMarked with the same height cap as
-// PrintListHeight.
-func PrintListMarkedHeight(env *Env, items []string, marked []bool, height int) {
-	first := -1
-	for i, m := range marked {
-		if m {
-			first = i
-			break
-		}
-	}
-	from, to := window(len(items), first, height)
-	printList(env, items, nil, from, to, func(i int) bool { return i < len(marked) && marked[i] })
-}
-
 // window returns the slice of a list to draw: everything when height is zero or
 // the list already fits, otherwise a run of `height` items containing focus.
 func window(count, focus, height int) (from, to int) {

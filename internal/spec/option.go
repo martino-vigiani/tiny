@@ -144,33 +144,23 @@ func (s Step) OptionLabels() []string {
 // will receive. Returns -1 when neither matches.
 func (s Step) IndexOfOption(text string) int {
 	for i := range s.Options {
-		if equalFold(s.Options[i], text) {
+		if strings.EqualFold(s.Options[i], text) {
 			return i
 		}
 	}
 	for i := range s.Labels {
-		if s.Labels[i] != "" && equalFold(s.Labels[i], text) {
+		if s.Labels[i] != "" && strings.EqualFold(s.Labels[i], text) {
 			return i
 		}
 	}
 	return -1
 }
 
-// clearOptionText drops labels and descriptions. A widget that rewrites a
-// step's options — the file step builds a directory listing out of one — must
-// call it, or the text would stay aligned to options that are gone.
-func (s *Step) clearOptionText() {
+// ReplaceOptions swaps a step's options and forgets any label or description
+// that belonged to the old ones, which would otherwise stay aligned to options
+// that are gone.
+func (s *Step) ReplaceOptions(options []string) {
+	s.Options = options
 	s.Labels = nil
 	s.Descriptions = nil
 }
-
-// ReplaceOptions swaps a step's options and forgets any label or description
-// that belonged to the old ones.
-func (s *Step) ReplaceOptions(options []string) {
-	s.Options = options
-	s.clearOptionText()
-}
-
-// equalFold is strings.EqualFold under a local name, so option.go does not have
-// to import strings for one call.
-func equalFold(a, b string) bool { return strings.EqualFold(a, b) }
