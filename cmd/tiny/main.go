@@ -156,7 +156,7 @@ func run(args []string) int {
 			fs.Usage()
 			return 2
 		}
-		if fs.Arg(0) == "-" {
+		if specOnStdin(fs.Arg(0)) {
 			specBytes, err = io.ReadAll(os.Stdin)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "tiny: cannot read the spec from stdin: %v\n", err)
@@ -230,7 +230,7 @@ func run(args []string) int {
 		os.Exit(4)
 	}()
 
-	in, closeIn, haveInput := answerSource(*useTTY || fs.Arg(0) == "-")
+	in, closeIn, haveInput := answerSource(*useTTY || specOnStdin(fs.Arg(0)))
 	defer closeIn()
 
 	isTTY := term.IsTerminal(int(in.Fd()))
@@ -304,6 +304,10 @@ func run(args []string) int {
 	return 0
 }
 
+// specOnStdin reports whether the spec is read from stdin, which then cannot
+// carry the answers as well.
+func specOnStdin(path string) bool { return path == "-" || path == "/dev/stdin" }
+
 // answerSource returns the file the wizard reads answers from.
 //
 // Normally that is stdin. When stdin is spoken for — the spec arrived on it, or
@@ -313,8 +317,8 @@ func run(args []string) int {
 // every step falls back to its default, which is exactly what -defaults does.
 // It also reports whether anything can actually be read: false means every step
 // will silently take its default, which the caller warns about.
-func answerSource(specOnStdin bool) (in *os.File, closeIn func(), haveInput bool) {
-	if !specOnStdin {
+func answerSource(stdinTaken bool) (in *os.File, closeIn func(), haveInput bool) {
+	if !stdinTaken {
 		return os.Stdin, func() {}, true
 	}
 	tty, err := os.Open("/dev/tty")
